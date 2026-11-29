@@ -297,81 +297,84 @@ def tarik_data_3a(driver, wait, target_date_str, query_by='paid', mode='full', t
         
     for channel in channels:
         print(f"🔄 [3A] Memproses Channel: {channel}...")
-        
-        if query_by == 'paid':
-            js_query = f"""
-                document.getElementById('tanggal_order').value = '{val_order}';
-                document.getElementById('tanggal_paid').value = '{str_visit}';
-                document.getElementById('tanggal_visit').value = '';
-            """
-        else: # query_by == 'visit'
-            js_query = f"""
-                document.getElementById('tanggal_order').value = '{val_order}';
-                document.getElementById('tanggal_paid').value = '';
-                document.getElementById('tanggal_visit').value = '{str_visit}';
-            """
-            
-        driver.execute_script(js_query + f"""
-            $('#status').val('paid').trigger('change');
-            $('#channel_type').val('{channel}').trigger('change');
-            $('#merchant').val('').trigger('change');
-            $('#partner').val('').trigger('change');
-            $('#filter-form').submit();
-        """)
-        
-        WebDriverWait(driver, 60).until(datatable_done)
-        time.sleep(2.5)
-        
-        driver.execute_script("let t = document.getElementById('toggleZero'); if(t && !t.checked) t.click();")
-        time.sleep(1.5)
-        
-        raw_table_data = driver.execute_script("""
-            let table = document.querySelector('#summary-ticket-table');
-            if (!table) return { 'thead': [], 'tbody': [] };
-            
-            let thead = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
-            let tbody = Array.from(table.querySelectorAll('tbody tr'))
-                .filter(tr => window.getComputedStyle(tr).display !== 'none')
-                .map(tr => Array.from(tr.querySelectorAll('td')).map(td => td.textContent.trim()));
-            return { 'thead': thead, 'tbody': tbody };
-        """)
-        
-        thead_list = raw_table_data.get('thead', [])
-        tbody_list = raw_table_data.get('tbody', [])
-        
-        left_indices, idx_ticket, idx_qty, idx_nominal = cari_indeks_kolom_tiket(thead_list)
-        min_cols_needed = max([idx_ticket, idx_qty, idx_nominal] + left_indices) + 1 if thead_list else 4
-        
-        now = target_visit.strftime("%Y-%m-%d %H:%M:%S")
-        channel_data = []
-        raw_items_for_stsu = []
-        
-        for cols in tbody_list:
-            if len(cols) >= min_cols_needed:
-                first_col_text = cols[0] if cols else ""
-                if not first_col_text or "tidak ada data" in first_col_text.lower() or "total" in first_col_text.lower():
-                    continue
+        try:
+            if query_by == 'paid':
+                js_query = f"""
+                    document.getElementById('tanggal_order').value = '{val_order}';
+                    document.getElementById('tanggal_paid').value = '{str_visit}';
+                    document.getElementById('tanggal_visit').value = '';
+                """
+            else: # query_by == 'visit'
+                js_query = f"""
+                    document.getElementById('tanggal_order').value = '{val_order}';
+                    document.getElementById('tanggal_paid').value = '';
+                    document.getElementById('tanggal_visit').value = '{str_visit}';
+                """
                 
-                left_info_str = " | ".join([cols[i] for i in left_indices if i < len(cols)])
-                merchant_str = cols[0] if len(cols) > 0 else ""
-                # Jika ada kolom lokasi (index 1 di antara left_indices)
-                location_str = cols[1] if len(left_indices) > 1 and len(cols) > 1 else ""
-                ticket_name_str = cols[idx_ticket]
-                qty_val = clean_number(cols[idx_qty])
-                nominal_val = clean_number(cols[idx_nominal])
+            driver.execute_script(js_query + f"""
+                $('#status').val('paid').trigger('change');
+                $('#channel_type').val('{channel}').trigger('change');
+                $('#merchant').val('').trigger('change');
+                $('#partner').val('').trigger('change');
+                $('#filter-form').submit();
+            """)
+            
+            WebDriverWait(driver, 60).until(datatable_done)
+            time.sleep(2.5)
+            
+            driver.execute_script("let t = document.getElementById('toggleZero'); if(t && !t.checked) t.click();")
+            time.sleep(1.5)
+            
+            raw_table_data = driver.execute_script("""
+                let table = document.querySelector('#summary-ticket-table');
+                if (!table) return { 'thead': [], 'tbody': [] };
                 
-                if qty_val > 0 or nominal_val > 0:
-                    channel_data.append([now, merchant_str, ticket_name_str, qty_val, nominal_val, location_str])
-                    raw_items_for_stsu.append({
-                        "left_info": left_info_str,
-                        "ticket_name": ticket_name_str,
-                        "qty": qty_val,
-                        "nominal": nominal_val
-                    })
+                let thead = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+                let tbody = Array.from(table.querySelectorAll('tbody tr'))
+                    .filter(tr => window.getComputedStyle(tr).display !== 'none')
+                    .map(tr => Array.from(tr.querySelectorAll('td')).map(td => td.textContent.trim()));
+                return { 'thead': thead, 'tbody': tbody };
+            """)
+            
+            thead_list = raw_table_data.get('thead', [])
+            tbody_list = raw_table_data.get('tbody', [])
+            
+            left_indices, idx_ticket, idx_qty, idx_nominal = cari_indeks_kolom_tiket(thead_list)
+            min_cols_needed = max([idx_ticket, idx_qty, idx_nominal] + left_indices) + 1 if thead_list else 4
+            
+            now = target_visit.strftime("%Y-%m-%d %H:%M:%S")
+            channel_data = []
+            raw_items_for_stsu = []
+            
+            for cols in tbody_list:
+                if len(cols) >= min_cols_needed:
+                    first_col_text = cols[0] if cols else ""
+                    if not first_col_text or "tidak ada data" in first_col_text.lower() or "total" in first_col_text.lower():
+                        continue
                     
-        hasil_channels[channel] = channel_data
-        hasil_stsu_channels[channel] = petakan_ke_stsu(raw_items_for_stsu, target_date_str)
-        print(f"✅ [3A] Channel {channel}: Berhasil tarik {len(channel_data)} data.")
+                    left_info_str = " | ".join([cols[i] for i in left_indices if i < len(cols)])
+                    merchant_str = cols[0] if len(cols) > 0 else ""
+                    # Jika ada kolom lokasi (index 1 di antara left_indices)
+                    location_str = cols[1] if len(left_indices) > 1 and len(cols) > 1 else ""
+                    ticket_name_str = cols[idx_ticket]
+                    qty_val = clean_number(cols[idx_qty])
+                    nominal_val = clean_number(cols[idx_nominal])
+                    
+                    if qty_val > 0 or nominal_val > 0:
+                        channel_data.append([now, merchant_str, ticket_name_str, qty_val, nominal_val, location_str])
+                        raw_items_for_stsu.append({
+                            "left_info": left_info_str,
+                            "ticket_name": ticket_name_str,
+                            "qty": qty_val,
+                            "nominal": nominal_val
+                        })
+                        
+            hasil_channels[channel] = channel_data
+            hasil_stsu_channels[channel] = petakan_ke_stsu(raw_items_for_stsu, target_date_str)
+            print(f"✅ [3A] Channel {channel}: Berhasil tarik {len(channel_data)} data.")
+        except Exception as e_ch:
+            print(f"⚠️ [3A] Kendala saat menarik Channel {channel} (Error: {e_ch}). Channel ini akan menggunakan fallback data sebelumnya.")
+            hasil_channels[channel] = []
     
     # Agregasikan data dari seluruh channel
     aggregated = {}
@@ -899,16 +902,16 @@ def hitung_rekap_siang(data_3a_channels, data_iwm, target_date_str=None):
     iwm_tsa_dewasa = 0
     
     for r in data_iwm[1:]:
-        lokasi = r[1]
+        lokasi = str(r[1])
         if lokasi.lower().strip() == "total":
             continue
-        k_anak = r[2]
-        k_dewasa = r[3]
-        p_gol_1 = r[4]
-        p_gol_2 = r[5]
-        p_gol_3 = r[6]
-        p_motor = r[7]
-        p_sepeda = r[8]
+        k_anak = clean_number(str(r[2]))
+        k_dewasa = clean_number(str(r[3]))
+        p_gol_1 = clean_number(str(r[4]))
+        p_gol_2 = clean_number(str(r[5]))
+        p_gol_3 = clean_number(str(r[6]))
+        p_motor = clean_number(str(r[7]))
+        p_sepeda = clean_number(str(r[8]))
         
         lokasi_lower = lokasi.lower()
         if "primata" in lokasi_lower or "schmutzer" in lokasi_lower:
@@ -1150,11 +1153,6 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                          file_to_data_url(os.path.join("public", "harimau.jpg"), "image/jpeg")
 
     logo_dki_url = file_to_data_url(os.path.join("public", "logo-dki.png"), "image/png")
-    logo_tmr_url = (
-        file_to_data_url(os.path.join("public", "logo-tmr.png"), "image/png")
-        or file_to_data_url("logo-tmr.png", "image/png")
-        or file_to_data_url(os.path.join("public", "logotmr.png"), "image/png")
-    )
     weather = ambil_cuaca_ragunan()
 
     # Format baris tanggal & jam laporan
@@ -1187,8 +1185,7 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
         "photoOffsetY": photo_offset_y,
         "photoZoom": photo_zoom,
         "photoFitMode": photo_fit_mode,
-        "logoDki": logo_dki_url,
-        "logoTmr": logo_tmr_url
+        "logoDki": logo_dki_url
     }
 
     data_url_png = driver.execute_async_script("""
@@ -1264,7 +1261,7 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                 ctx.fillText(text, cx, y);
             };
 
-            Promise.all([loadImg(cfg.photoSrc), loadImg(cfg.logoDki), loadImg(cfg.logoTmr)]).then(([bgImg, dkiImg, tmrImg]) => {
+            Promise.all([loadImg(cfg.photoSrc), loadImg(cfg.logoDki)]).then(([bgImg, dkiImg]) => {
                 try {
                     ctx.fillStyle = '#efebde';
                     ctx.fillRect(0, 0, W, H);
@@ -1466,38 +1463,32 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                     const textAreaCenterX = wBoxX + 56 + (wBoxW - 66) / 2;
                     ctx.fillText(cfg.weatherText, textAreaCenterX, iconCy + 1);
 
-                    // Lengkungan putih kanan bawah + Logo Resmi Ragunan (logo-tmr.png)
+                    // Lengkungan putih kanan bawah + Logo Vector Ragunan
                     ctx.fillStyle = '#ffffff';
                     ctx.beginPath();
-                    ctx.moveTo(765, 600);
-                    ctx.quadraticCurveTo(812, 482, 1000, 452);
+                    ctx.moveTo(790, 600);
+                    ctx.quadraticCurveTo(835, 515, 1000, 485);
                     ctx.lineTo(1000, 600);
                     ctx.closePath();
                     ctx.fill();
 
-                    if (tmrImg && tmrImg.width > 0 && tmrImg.height > 0) {
-                        const lw = 166;
-                        const lh = (tmrImg.height / tmrImg.width) * lw;
-                        ctx.drawImage(tmrImg, 826, 594 - lh, lw, lh);
-                    } else {
-                        const lx = 856, ly = 568;
-                        ctx.beginPath();
-                        ctx.arc(lx, ly, 16, 0, Math.PI * 2);
-                        ctx.fillStyle = '#8cc63f';
-                        ctx.fill();
-                        drawEmoji('🌿', lx, ly, 15);
+                    const lx = 856, ly = 568;
+                    ctx.beginPath();
+                    ctx.arc(lx, ly, 16, 0, Math.PI * 2);
+                    ctx.fillStyle = '#8cc63f';
+                    ctx.fill();
+                    drawEmoji('🌿', lx, ly, 15);
 
-                        ctx.textAlign = 'left';
-                        ctx.fillStyle = '#6b7280';
-                        ctx.font = '700 8.5px Arial, sans-serif';
-                        ctx.fillText('TAMAN MARGASATWA', 878, 555);
-                        ctx.fillStyle = '#4a3520';
-                        ctx.font = '900 20px Arial, sans-serif';
-                        ctx.fillText('RAGUNAN', 878, 571);
-                        ctx.fillStyle = '#8cc63f';
-                        ctx.font = '700 7.5px Arial, sans-serif';
-                        ctx.fillText('JAKARTA - INDONESIA', 878, 584);
-                    }
+                    ctx.textAlign = 'left';
+                    ctx.fillStyle = '#6b7280';
+                    ctx.font = '700 8.5px Arial, sans-serif';
+                    ctx.fillText('TAMAN MARGASATWA', 878, 555);
+                    ctx.fillStyle = '#4a3520';
+                    ctx.font = '900 20px Arial, sans-serif';
+                    ctx.fillText('RAGUNAN', 878, 571);
+                    ctx.fillStyle = '#8cc63f';
+                    ctx.font = '700 7.5px Arial, sans-serif';
+                    ctx.fillText('JAKARTA - INDONESIA', 878, 584);
 
                     done(canvas.toDataURL('image/png'));
                 } catch (innerErr) {
@@ -1823,28 +1814,87 @@ def main():
         stsu_channels_siang_real = None
         verified_3a_night_by_time = False
 
+        def rebuild_3a_from_fallback(fb_payload, use_malam_real=False):
+            ch_key = "tickets_3a_by_channel_malam_real" if use_malam_real and fb_payload.get("tickets_3a_by_channel_malam_real") else "tickets_3a_by_channel_visit"
+            fb_ch = fb_payload.get(ch_key) or {}
+            raw_ch = {}
+            agg_rows = [["Timestamp", "Item", "Kategori", "Qty", "Total", "Lokasi"]]
+            for ck, citems in fb_ch.items():
+                rows = []
+                for it in (citems or []):
+                    row = [
+                        "",
+                        it.get("item", ""),
+                        it.get("kategori", ""),
+                        clean_number(str(it.get("qty", 0))),
+                        clean_number(str(it.get("total", 0))),
+                        it.get("lokasi", "")
+                    ]
+                    rows.append(row)
+                    agg_rows.append(row)
+                raw_ch[ck] = rows
+            return agg_rows, raw_ch, (fb_payload.get("stsu") or {})
+
         if shift == "malam":
-            # Tarik data 3A Siang Real (<= 16:44:59) dan Malam Real (>= 16:45:00) secara terpisah berdasarkan jam transaksi
-            data_3a_siang_real, data_3a_channels_siang_real, stsu_channels_siang_real = tarik_data_3a(
-                driver, wait, str_v, query_by='visit', mode=mode, time_range_mode='siang', skip_nav=False
-            )
-            data_3a_malam_real, data_3a_channels_malam_real, stsu_channels_malam_real = tarik_data_3a(
-                driver, wait, str_v, query_by='visit', mode=mode, time_range_mode='malam', skip_nav=True
-            )
-            # Gabungkan Siang Real + Malam Real untuk kompatibilitas kumulatif
-            data_3a_visit, data_3a_channels_visit = gabungkan_data_3a_channels(
-                data_3a_channels_siang_real, data_3a_channels_malam_real
-            )
-            stsu_channels_visit = stsu_channels_malam_real
-            verified_3a_night_by_time = True
+            try:
+                # Tarik data 3A Siang Real (<= 16:44:59) dan Malam Real (>= 16:45:00) secara terpisah berdasarkan jam transaksi
+                data_3a_siang_real, data_3a_channels_siang_real, stsu_channels_siang_real = tarik_data_3a(
+                    driver, wait, str_v, query_by='visit', mode=mode, time_range_mode='siang', skip_nav=False
+                )
+                data_3a_malam_real, data_3a_channels_malam_real, stsu_channels_malam_real = tarik_data_3a(
+                    driver, wait, str_v, query_by='visit', mode=mode, time_range_mode='malam', skip_nav=True
+                )
+                # Fallback per-channel jika salah satu channel 3A gagal ditarik sementara channel lain berhasil
+                prev_siang_ch_raw = rebuild_3a_from_fallback(existing.get("siang", {}), use_malam_real=False)[1]
+                prev_malam_ch_raw = rebuild_3a_from_fallback(existing_shift_payload, use_malam_real=True)[1]
+                for ch_k, prev_rows in prev_siang_ch_raw.items():
+                    if not data_3a_channels_siang_real.get(ch_k) and prev_rows:
+                        print(f"⚠️ [FALLBACK 3A SIANG] Mempertahankan data channel {ch_k} dari snapshot sebelumnya.")
+                        data_3a_channels_siang_real[ch_k] = prev_rows
+                for ch_k, prev_rows in prev_malam_ch_raw.items():
+                    if not data_3a_channels_malam_real.get(ch_k) and prev_rows:
+                        print(f"⚠️ [FALLBACK 3A MALAM] Mempertahankan data channel {ch_k} dari snapshot sebelumnya.")
+                        data_3a_channels_malam_real[ch_k] = prev_rows
+
+                # Gabungkan Siang Real + Malam Real untuk kompatibilitas kumulatif
+                data_3a_visit, data_3a_channels_visit = gabungkan_data_3a_channels(
+                    data_3a_channels_siang_real, data_3a_channels_malam_real
+                )
+                stsu_channels_visit = stsu_channels_malam_real or existing_shift_payload.get("stsu") or {}
+                verified_3a_night_by_time = True
+            except Exception as e_3a_malam:
+                print(f"❌ [3A MALAM] Gagal menarik data dari portal 3A (Error: {e_3a_malam})")
+                print("⚠️ [FALLBACK 3A] Mempertahankan data 3A terakhir dari snapshot sebelumnya dan tetap melanjutkan penarikan IWM!")
+                data_3a_siang_real, data_3a_channels_siang_real, stsu_channels_siang_real = rebuild_3a_from_fallback(existing.get("siang", {}), use_malam_real=False)
+                data_3a_malam_real, data_3a_channels_malam_real, stsu_channels_malam_real = rebuild_3a_from_fallback(existing_shift_payload, use_malam_real=True)
+                data_3a_visit, data_3a_channels_visit = gabungkan_data_3a_channels(
+                    data_3a_channels_siang_real, data_3a_channels_malam_real
+                )
+                stsu_channels_visit = stsu_channels_malam_real
+                verified_3a_night_by_time = True
         else:
             # Shift Siang: tarik murni rentang Siang (<= 16:44:59),
             # khusus cek data susulan Hari Minggu (18:00-23:00, tidak ada Ragunan Malam) tarik rentang penuh ('all')
             # agar seluruh transaksi susulan tanggal visit Hari Minggu tertangkap.
             tr_mode_siang = 'all' if is_sunday_late_sync_check else 'siang'
-            data_3a_visit, data_3a_channels_visit, stsu_channels_visit = tarik_data_3a(
-                driver, wait, str_v, query_by='visit', mode=mode, time_range_mode=tr_mode_siang, skip_nav=False
-            )
+            try:
+                data_3a_visit, data_3a_channels_visit, stsu_channels_visit = tarik_data_3a(
+                    driver, wait, str_v, query_by='visit', mode=mode, time_range_mode=tr_mode_siang, skip_nav=False
+                )
+                # Fallback per-channel jika ada 1 channel 3A yang timeout namun channel lainnya berhasil
+                prev_ch_raw = rebuild_3a_from_fallback(existing_shift_payload, use_malam_real=False)[1]
+                rebuilt_any_ch = False
+                for ch_k, prev_rows in prev_ch_raw.items():
+                    if not data_3a_channels_visit.get(ch_k) and prev_rows:
+                        print(f"⚠️ [FALLBACK 3A] Channel {ch_k} kosong/timeout, mempertahankan data channel {ch_k} dari jam sebelumnya!")
+                        data_3a_channels_visit[ch_k] = prev_rows
+                        rebuilt_any_ch = True
+                if rebuilt_any_ch:
+                    data_3a_visit, data_3a_channels_visit = gabungkan_data_3a_channels(data_3a_channels_visit, {})
+            except Exception as e_3a_siang:
+                print(f"❌ [3A] Gagal menarik data dari portal 3A (Error: {e_3a_siang})")
+                print("⚠️ [FALLBACK 3A] Mempertahankan data 3A terakhir dari jam sebelumnya agar sistem tetap berjalan melanjutkan penarikan IWM!")
+                data_3a_visit, data_3a_channels_visit, stsu_channels_visit = rebuild_3a_from_fallback(existing_shift_payload, use_malam_real=False)
             
         # 2. Pull IWM Quantity
         try:
@@ -1859,20 +1909,20 @@ def main():
             # FALLBACK LOGIC
             fallback_iwm = existing_shift_payload.get("iwm")
             if fallback_iwm and len(fallback_iwm) > 0:
-                print("⚠️ [FALLBACK] Mempertahankan data IWM terakhir dari JSON agar dashboard tidak kosong!")
+                print("⚠️ [FALLBACK IWM] Mempertahankan data IWM terakhir dari jam sebelumnya agar sistem tetap berjalan!")
                 data_iwm = [["", "Lokasi", "Anak", "Dewasa", "Gol1", "Gol2", "Gol3", "Motor", "Sepeda", "Total"]]
                 for item in fallback_iwm:
                     data_iwm.append([
                         "", 
                         item.get("lokasi", ""),
-                        str(item.get("karcis_anak", 0)),
-                        str(item.get("karcis_dewasa", 0)),
-                        str(item.get("parkir_gol_1", 0)),
-                        str(item.get("parkir_gol_2", 0)),
-                        str(item.get("parkir_gol_3", 0)),
-                        str(item.get("parkir_motor", 0)),
-                        str(item.get("parkir_sepeda", 0)),
-                        str(item.get("total", 0))
+                        clean_number(str(item.get("karcis_anak", 0))),
+                        clean_number(str(item.get("karcis_dewasa", 0))),
+                        clean_number(str(item.get("parkir_gol_1", 0))),
+                        clean_number(str(item.get("parkir_gol_2", 0))),
+                        clean_number(str(item.get("parkir_gol_3", 0))),
+                        clean_number(str(item.get("parkir_motor", 0))),
+                        clean_number(str(item.get("parkir_sepeda", 0))),
+                        clean_number(str(item.get("total", 0)))
                     ])
 
         def format_3a_list(raw_agg):

@@ -8,7 +8,7 @@ interface LaporanWAProps {
   data: DailyRecord[];
 }
 
-type Slot = '10:00' | '12:00' | 'penutupan' | 'terkini';
+type Slot = '10:00' | '12:00' | 'penutupan' | 'malam' | 'terkini';
 
 interface Metrics {
   dewasa: number;
@@ -81,7 +81,15 @@ const SLOT_CFG: Record<Slot, { cut: string; label: string | null; title: string 
   '10:00': { cut: '10:00', label: '10:00', title: 'Laporan Pukul 10:00 WIB' },
   '12:00': { cut: '12:00', label: '12:00', title: 'Laporan Pukul 12:00 WIB' },
   penutupan: { cut: '16:45', label: '17:00', title: 'Laporan Penutupan (Data 16:45, Tampil 17:00 WIB)' },
+  malam: { cut: '22:00', label: '22:00', title: 'Laporan Data Malam (Selasa–Jumat 22:00 / Sabtu 21:00 WIB)' },
   terkini: { cut: '23:59', label: null, title: 'Data Terkini' },
+};
+
+const getMalamTargetJam = (dateStr?: string): string => {
+  if (!dateStr) return '22:00';
+  const d = new Date(dateStr + 'T00:00:00');
+  // Sabtu (getDay() === 6) pukul 21:00 WIB, Selasa–Jumat pukul 22:00 WIB
+  return d.getDay() === 6 ? '21:00' : '22:00';
 };
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -139,6 +147,24 @@ const getMetrics = (record: DailyRecord | undefined, slot: Slot): Metrics | null
     const candidates1645 = siangHist.filter(h => String(h.jam) <= '16:45');
     if (candidates1645.length > 0) return fromSnapshot(candidates1645[candidates1645.length - 1]);
     if (siangRekap) return fromSnapshot({ ...siangRekap, jam: String(siangRekap.jam_str || '16:45').slice(0, 5) });
+  }
+
+  if (slot === 'malam') {
+    if (!record.malam) return null;
+    const targetMalamJam = getMalamTargetJam(record.date);
+    const candidatesMalam = malamHist.filter(h => String(h.jam) <= targetMalamJam);
+    if (candidatesMalam.length > 0) {
+      const snapM = fromSnapshot(candidatesMalam[candidatesMalam.length - 1]);
+      // Jika target 22:00 dan rekap malam akhir lebih tinggi/sama, gunakan nilai tertinggi
+      if (targetMalamJam === '22:00' && malamRekap && num(malamRekap.total_pengunjung) >= snapM.total) {
+        return fromSnapshot({ ...malamRekap, jam: targetMalamJam });
+      }
+      return { ...snapM, jamData: targetMalamJam };
+    }
+    if (malamRekap) {
+      return fromSnapshot({ ...malamRekap, jam: targetMalamJam });
+    }
+    return null;
   }
 
   const candidates = siangHist.filter(h => String(h.jam) <= cut);
@@ -439,7 +465,9 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
     if (!selectedDate) return '';
     const d = new Date(selectedDate + 'T00:00:00');
     const cfg = SLOT_CFG[slot];
-    const jam = cfg.label || (metrics?.jamData ? metrics.jamData : '--:--');
+    const jam = slot === 'malam'
+      ? getMalamTargetJam(selectedDate)
+      : (cfg.label || (metrics?.jamData ? metrics.jamData : '--:--'));
     return `${HARI[d.getDay()]}, ${String(d.getDate()).padStart(2, '0')} ${BULAN[d.getMonth()]} ${d.getFullYear()} pukul ${jam} WIB`;
   }, [selectedDate, slot, metrics]);
 
@@ -717,46 +745,39 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
       const textAreaCenterX = wBoxX + 56 + (wBoxW - 66) / 2;
       ctx.fillText(weatherStr, textAreaCenterX, iconCy + 1);
 
-      // 13. Lengkungan putih kanan bawah + Logo Resmi Taman Margasatwa Ragunan (logo-tmr.png)
+      // 13. Lengkungan putih kanan bawah + Logo Vector Taman Margasatwa Ragunan yang bersih
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.moveTo(765, 600);
-      ctx.quadraticCurveTo(812, 482, 1000, 452);
+      ctx.moveTo(790, 600);
+      ctx.quadraticCurveTo(835, 515, 1000, 485);
       ctx.lineTo(1000, 600);
       ctx.closePath();
       ctx.fill();
 
-      try {
-        const logoTmr = await loadImage('/logo-tmr.png');
-        if (cancelled) return;
-        const lw = 166;
-        const lh = (logoTmr.height / logoTmr.width) * lw;
-        ctx.drawImage(logoTmr, 826, 594 - lh, lw, lh);
-      } catch {
-        // Fallback jika gagal memuat gambar
-        const lx = 856;
-        const ly = 568;
-        ctx.beginPath();
-        ctx.arc(lx, ly, 16, 0, Math.PI * 2);
-        ctx.fillStyle = '#8cc63f';
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '900 16px Outfit, Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('🌿', lx, ly);
+      // Ikon daun/tunas hijau khas logo Ragunan
+      const lx = 856;
+      const ly = 568;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 16, 0, Math.PI * 2);
+      ctx.fillStyle = '#8cc63f';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 16px Outfit, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🌿', lx, ly);
 
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#6b7280';
-        ctx.font = '700 8.5px Outfit, Arial, sans-serif';
-        ctx.fillText('TAMAN MARGASATWA', 878, 555);
-        ctx.fillStyle = '#4a3520';
-        ctx.font = '900 20px Outfit, Arial, sans-serif';
-        ctx.fillText('RAGUNAN', 878, 571);
-        ctx.fillStyle = '#8cc63f';
-        ctx.font = '700 7.5px Outfit, Arial, sans-serif';
-        ctx.fillText('JAKARTA - INDONESIA', 878, 584);
-      }
+      // Teks Logo RAGUNAN
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '700 8.5px Outfit, Arial, sans-serif';
+      ctx.fillText('TAMAN MARGASATWA', 878, 555);
+      ctx.fillStyle = '#4a3520';
+      ctx.font = '900 20px Outfit, Arial, sans-serif';
+      ctx.fillText('RAGUNAN', 878, 571);
+      ctx.fillStyle = '#8cc63f';
+      ctx.font = '700 7.5px Outfit, Arial, sans-serif';
+      ctx.fillText('JAKARTA - INDONESIA', 878, 584);
     };
 
     render();
@@ -853,7 +874,10 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const jamName = (SLOT_CFG[slot].label || metrics?.jamData || 'terkini').replace(':', '');
+    const jamLabel = slot === 'malam'
+      ? `malam-${getMalamTargetJam(selectedDate)}`
+      : (SLOT_CFG[slot].label || metrics?.jamData || 'terkini');
+    const jamName = jamLabel.replace(':', '');
     a.href = url;
     a.download = `laporan-pengunjung-${selectedDate}-${jamName}.png`;
     a.click();
@@ -899,7 +923,7 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
             Tujuan: <strong style={{ color: '#fff' }}>alfaditmr@gmail.com</strong> &amp; <strong style={{ color: '#fff' }}>lilopambudi1300@gmail.com</strong>
           </div>
           <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            Jadwal Kirim: <strong>Pukul 10:00 WIB</strong>, <strong>Pukul 12:00 WIB</strong>, dan <strong>Penutupan Data Siang Akhir Pukul 16:45 WIB (tertulis Pukul 17:00 WIB di laporan)</strong>. Foto satwa &amp; posisi yang Anda atur di bawah otomatis dipakai oleh bot saat mengirim email.
+            Jadwal Kirim: <strong>Pukul 10:00 WIB</strong>, <strong>Pukul 12:00 WIB</strong>, <strong>Penutupan Siang Pukul 16:45 WIB (tertulis Pukul 17:00 WIB)</strong>, serta <strong>Laporan Data Malam (Selasa–Jumat Pukul 22:00 WIB / Sabtu Pukul 21:00 WIB)</strong>. Foto satwa &amp; posisi yang Anda atur di bawah otomatis dipakai oleh bot saat mengirim email.
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: syncingCloud ? '#fbbf24' : '#34d399', fontWeight: 600 }}>
@@ -921,7 +945,13 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
         <div style={{ display: 'flex', gap: '4px', background: 'rgba(255,255,255,0.05)', padding: '4px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)', flexWrap: 'wrap' }}>
           {(Object.keys(SLOT_CFG) as Slot[]).map(s => (
             <button key={s} className={`btn btn-sm ${slot === s ? 'btn-primary' : ''}`} onClick={() => setSlot(s)} style={{ fontSize: '0.82rem' }}>
-              {s === 'penutupan' ? 'Penutupan (Data 16:45 → 17:00)' : s === 'terkini' ? 'Data Terkini' : `Pukul ${s}`}
+              {s === 'penutupan'
+                ? 'Penutupan (Data 16:45 → 17:00)'
+                : s === 'malam'
+                ? `Data Malam (${getMalamTargetJam(selectedDate)} WIB)`
+                : s === 'terkini'
+                ? 'Data Terkini'
+                : `Pukul ${s}`}
             </button>
           ))}
         </div>

@@ -1068,13 +1068,25 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
     - Pukul 10:00 WIB (tertulis pukul 10:00 WIB)
     - Pukul 12:00 WIB (tertulis pukul 12:00 WIB)
     - Pukul 16:45 WIB (data siang akhir pukul 16:45, tertulis pukul 17:00 WIB di laporan)
+    - Laporan Data Malam:
+      * Selasa - Jumat pukul 22:00 WIB (tertulis pukul 22:00 WIB, murni data Shift Malam)
+      * Sabtu pukul 21:00 WIB (tertulis pukul 21:00 WIB, murni data Shift Malam)
     """
     sent_list = existing.get("email_reports_sent", [])
     if not isinstance(sent_list, list):
         sent_list = []
 
+    try:
+        tgl_obj_chk = datetime.strptime(target_date_str, "%Y-%m-%d")
+    except Exception:
+        tgl_obj_chk = datetime.now()
+    wday = tgl_obj_chk.weekday()  # 0=Senin, 1=Selasa..4=Jumat, 5=Sabtu, 6=Minggu
+    malam_target_hm = "21:00" if wday == 5 else ("22:00" if 1 <= wday <= 4 else None)
+    malam_slot_key = f"malam_{malam_target_hm}" if malam_target_hm else None
+
     slot_id = None
     display_jam = None
+    is_malam_report = False
 
     if "10:00" <= snap_time < "12:00" and "10:00" not in sent_list:
         slot_id = "10:00"
@@ -1085,27 +1097,50 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
     elif snap_time >= "16:45" and "16:45" not in sent_list and "17:00" not in sent_list:
         slot_id = "16:45"
         display_jam = "17:00"  # Data siang akhir 16:45 ditampilkan sebagai pukul 17:00 WIB sesuai permintaan
+    elif malam_target_hm and malam_slot_key and snap_time >= malam_target_hm and malam_slot_key not in sent_list and isinstance(existing.get("malam"), dict):
+        slot_id = malam_slot_key
+        display_jam = malam_target_hm
+        is_malam_report = True
     elif force_send:
-        slot_id = snap_time
-        display_jam = "17:00" if snap_time >= "16:45" else snap_time
+        if malam_target_hm and snap_time >= malam_target_hm and isinstance(existing.get("malam"), dict):
+            slot_id = malam_slot_key or snap_time
+            display_jam = malam_target_hm
+            is_malam_report = True
+        else:
+            slot_id = snap_time
+            display_jam = "17:00" if snap_time >= "16:45" else snap_time
 
     if not slot_id or not display_jam:
         return False
 
-    # Pilih snapshot data siang yang sesuai dengan slot_id (10:00, 12:00, atau 16:45)
-    metrics_source = dict(rekap_siang_data or {})
-    siang_hist = existing.get("siang", {}).get("history", []) if isinstance(existing.get("siang"), dict) else []
-    if isinstance(siang_hist, list) and len(siang_hist) > 0:
-        cut_hm = "10:15" if slot_id == "10:00" else ("12:15" if slot_id == "12:00" else "16:45")
-        candidates = [h for h in siang_hist if isinstance(h, dict) and str(h.get("jam", "")) <= cut_hm]
-        if candidates:
-            candidates.sort(key=lambda x: str(x.get("jam", "")))
-            chosen_snap = candidates[-1]
-            # Untuk 16:45, gunakan yang nilai pengunjungnya tertinggi antara rekap siang akhir dan snapshot 16:45
-            if slot_id == "16:45" and int(metrics_source.get("total_pengunjung", 0)) >= int(chosen_snap.get("total_pengunjung", 0)):
-                pass
-            else:
-                metrics_source = chosen_snap
+    # Pilih sumber data sesuai jenis laporan (Shift Malam untuk laporan malam, Shift Siang untuk 10:00/12:00/16:45)
+    if is_malam_report:
+        malam_obj = existing.get("malam", {}) if isinstance(existing.get("malam"), dict) else {}
+        metrics_source = dict(malam_obj.get("rekap") or {})
+        malam_hist = malam_obj.get("history", [])
+        if isinstance(malam_hist, list) and len(malam_hist) > 0:
+            candidates_m = [h for h in malam_hist if isinstance(h, dict) and str(h.get("jam", "")) <= display_jam]
+            if candidates_m:
+                candidates_m.sort(key=lambda x: str(x.get("jam", "")))
+                chosen_m = candidates_m[-1]
+                if display_jam == "22:00" and int(metrics_source.get("total_pengunjung", 0)) >= int(chosen_m.get("total_pengunjung", 0)):
+                    pass
+                else:
+                    metrics_source = chosen_m
+    else:
+        metrics_source = dict(rekap_siang_data or {})
+        siang_hist = existing.get("siang", {}).get("history", []) if isinstance(existing.get("siang"), dict) else []
+        if isinstance(siang_hist, list) and len(siang_hist) > 0:
+            cut_hm = "10:15" if slot_id == "10:00" else ("12:15" if slot_id == "12:00" else "16:45")
+            candidates = [h for h in siang_hist if isinstance(h, dict) and str(h.get("jam", "")) <= cut_hm]
+            if candidates:
+                candidates.sort(key=lambda x: str(x.get("jam", "")))
+                chosen_snap = candidates[-1]
+                # Untuk 16:45, gunakan yang nilai pengunjungnya tertinggi antara rekap siang akhir dan snapshot 16:45
+                if slot_id == "16:45" and int(metrics_source.get("total_pengunjung", 0)) >= int(chosen_snap.get("total_pengunjung", 0)):
+                    pass
+                else:
+                    metrics_source = chosen_snap
 
     print(f"\n📧 [EMAIL REPORT] Menyiapkan laporan infografis untuk slot data {slot_id} (Tampil di laporan: pukul {display_jam} WIB)...")
 

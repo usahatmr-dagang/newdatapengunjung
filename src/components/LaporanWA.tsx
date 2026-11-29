@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Upload, Trash2, Copy, Image as ImageIcon, Mail, CheckCircle, Sliders, RotateCcw } from 'lucide-react';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { arrayUnion, collection, deleteDoc, deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { DailyRecord } from '../types';
 
@@ -335,50 +335,161 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
     };
   }, []);
 
-  // Muat foto upload & pilihan terakhir dari Firestore (dan fallback localStorage)
-  useEffect(() => {
-    const loadSettings = async () => {
-      try {
-        const raw = localStorage.getItem(STORAGE_PHOTOS);
-        if (raw) setUploaded(JSON.parse(raw));
-        const sel = localStorage.getItem(STORAGE_SELECTED);
-        if (sel) setSelectedPhotoId(sel);
-      } catch {
-        /* abaikan */
-      }
+  // Kompresi gambar ke JPEG Base64 yang tajam namun dijamin aman di bawah batas 1 MB per dokumen Firestore
+  const compressImageToDataUrl = (img: HTMLImageElement, maxDim = 960): string => {
+    const scale = Math.min(1, maxDim / img.width, maxDim / img.height);
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * scale));
+    c.height = Math.max(1, Math.round(img.height * scale));
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+    let quality = 0.80;
+    let dataUrl = c.toDataURL('image/jpeg', quality);
+    while (dataUrl.length > 550000 && quality > 0.45) {
+      quality -= 0.12;
+      dataUrl = c.toDataURL('image/jpeg', quality);
+    }
+    return dataUrl;
+  };
 
-      try {
-        const snap = await getDoc(doc(db, 'report_settings', 'config'));
-        if (snap.exists()) {
-          const d = snap.data();
-          if (Array.isArray(d.uploaded_photos)) {
-            setUploaded(d.uploaded_photos);
-            try {
-              localStorage.setItem(STORAGE_PHOTOS, JSON.stringify(d.uploaded_photos));
-            } catch {
-              /* abaikan */
+  // Sinkronisasi real-time multi-device dari koleksi Firestore 'report_settings'
+  // Setiap foto upload disimpan sebagai dokumen terpisah 'report_settings/photo_<id>' agar tidak pernah terkena batas 1 MB dokumen tunggal
+  useEffect(() => {
+    let localCachePhotos: Photo[] = [];
+    try {
+      const raw = localStorage.getItem(STORAGE_PHOTOS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) localCachePhotos = parsed;
+      }
+      const sel = localStorage.getItem(STORAGE_SELECTED);
+      if (sel) setSelectedPhotoId(sel);
+    } catch {
+      /* abaikan */
+    }
+
+    const migratedIds = new Set<string>();
+
+    const unsubscribe = onSnapshot(
+      collection(db, 'report_settings'),
+      async colSnap => {
+        const cloudPhotosMap = new Map<string, Photo & { created_at?: string }>();
+        const cfgDoc = colSnap.docs.find(d => d.id === 'config');
+        const cfgData: Record<string, any> | null = cfgDoc ? (cfgDoc.data() as Record<string, any>) : null;
+
+        colSnap.forEach(docSnap => {
+          if (docSnap.id.startsWith('photo_')) {
+            const p = docSnap.data() as Photo & { created_at?: string };
+            if (p && p.id && p.src) {
+              cloudPhotosMap.set(p.id, {
+                id: p.id,
+                name: p.name || 'Satwa Ragunan',
+                latin: p.latin,
+                category: 'upload',
+                src: p.src,
+                created_at: p.created_at,
+              });
             }
           }
-          if (d.selected_photo_id) {
-            setSelectedPhotoId(d.selected_photo_id);
-            try {
-              localStorage.setItem(STORAGE_SELECTED, d.selected_photo_id);
-            } catch {
-              /* abaikan */
+        });
+
+        const deletedIds = new Set<string>(
+          Array.isArray(cfgData?.deleted_photo_ids) ? cfgData!.deleted_photo_ids : []
+        );
+
+        // 1. Migrasi otomatis foto legacy dari field config.uploaded_photos ke dokumen photo_<id> terpisah
+        if (cfgData && Array.isArray(cfgData.uploaded_photos) && cfgData.uploaded_photos.length > 0) {
+          for (const leg of cfgData.uploaded_photos as Photo[]) {
+            if (leg && leg.id && leg.src && !deletedIds.has(leg.id)) {
+              if (!cloudPhotosMap.has(leg.id)) {
+                cloudPhotosMap.set(leg.id, { ...leg, category: 'upload' });
+              }
+              if (!migratedIds.has(leg.id)) {
+                migratedIds.add(leg.id);
+                try {
+                  await setDoc(doc(db, 'report_settings', `photo_${leg.id}`), {
+                    id: leg.id,
+                    name: leg.name || 'Satwa Ragunan',
+                    category: 'upload',
+                    src: leg.src,
+                    created_at: new Date().toISOString(),
+                  });
+                } catch {
+                  /* abaikan jika gagal migrasi */
+                }
+              }
             }
           }
-          if (typeof d.photo_offset_x === 'number') setPhotoOffsetX(d.photo_offset_x);
-          if (typeof d.photo_offset_y === 'number') setPhotoOffsetY(d.photo_offset_y);
-          if (typeof d.photo_zoom === 'number') setPhotoZoom(d.photo_zoom);
-          if (d.photo_fit_mode === 'contain_right' || d.photo_fit_mode === 'cover_right') {
-            setPhotoFitMode(d.photo_fit_mode);
+          // Bersihkan array uploaded_photos dari dokumen config agar ukuran config tetap ringan
+          try {
+            await setDoc(doc(db, 'report_settings', 'config'), { uploaded_photos: deleteField() }, { merge: true });
+          } catch {
+            /* abaikan */
           }
         }
-      } catch {
-        /* fallback ke localStorage jika offline */
+
+        // 2. Jika di browser perangkat ini ada foto di localStorage yang belum tersimpan ke Cloud (misal akibat limit 1 MB sebelumnya),
+        // otomatis unggah ke dokumen report_settings/photo_<id> agar langsung muncul di semua perangkat lain
+        for (const locPhoto of localCachePhotos) {
+          if (locPhoto && locPhoto.id && locPhoto.src && !deletedIds.has(locPhoto.id) && !cloudPhotosMap.has(locPhoto.id)) {
+            cloudPhotosMap.set(locPhoto.id, { ...locPhoto, category: 'upload' });
+            if (!migratedIds.has(locPhoto.id)) {
+              migratedIds.add(locPhoto.id);
+              try {
+                let safeSrc = locPhoto.src;
+                if (safeSrc.length > 550000) {
+                  const img = await loadImage(safeSrc);
+                  safeSrc = compressImageToDataUrl(img, 960);
+                }
+                await setDoc(doc(db, 'report_settings', `photo_${locPhoto.id}`), {
+                  id: locPhoto.id,
+                  name: locPhoto.name || 'Satwa Ragunan',
+                  category: 'upload',
+                  src: safeSrc,
+                  created_at: new Date().toISOString(),
+                });
+              } catch {
+                /* abaikan */
+              }
+            }
+          }
+        }
+
+        const mergedList: Photo[] = Array.from(cloudPhotosMap.values())
+          .filter(p => !deletedIds.has(p.id))
+          .sort((a, b) => String(a.id).localeCompare(String(b.id)))
+          .map(({ id, name, latin, src }) => ({ id, name, latin, category: 'upload', src }));
+
+        setUploaded(mergedList);
+        localCachePhotos = mergedList;
+        try {
+          localStorage.setItem(STORAGE_PHOTOS, JSON.stringify(mergedList));
+        } catch {
+          /* abaikan jika kuota localStorage browser penuh, karena data utama sudah aman di Cloud Firestore */
+        }
+
+        if (cfgData) {
+          if (cfgData.selected_photo_id) {
+            setSelectedPhotoId(cfgData.selected_photo_id);
+            try {
+              localStorage.setItem(STORAGE_SELECTED, cfgData.selected_photo_id);
+            } catch {
+              /* abaikan */
+            }
+          }
+          if (typeof cfgData.photo_offset_x === 'number') setPhotoOffsetX(cfgData.photo_offset_x);
+          if (typeof cfgData.photo_offset_y === 'number') setPhotoOffsetY(cfgData.photo_offset_y);
+          if (typeof cfgData.photo_zoom === 'number') setPhotoZoom(cfgData.photo_zoom);
+          if (cfgData.photo_fit_mode === 'contain_right' || cfgData.photo_fit_mode === 'cover_right') {
+            setPhotoFitMode(cfgData.photo_fit_mode);
+          }
+        }
+      },
+      () => {
+        /* fallback ke localStorage jika sedang offline */
       }
-    };
-    loadSettings();
+    );
+
+    return () => unsubscribe();
   }, []);
 
   const allPhotos = useMemo(() => [...BUILTIN_PHOTOS, ...reptiliaPhotos, ...uploaded], [reptiliaPhotos, uploaded]);
@@ -386,16 +497,11 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
 
   // Konversi gambar satwa yang dipilih ke Base64 Data URL agar bot GitHub Actions bisa langsung menggunakannya tanpa masalah CORS
   const toBase64DataUrl = async (srcUrl: string): Promise<string> => {
-    if (!srcUrl || srcUrl.startsWith('data:image/') || srcUrl.startsWith('/')) return srcUrl;
+    if (!srcUrl || srcUrl.startsWith('/')) return srcUrl;
+    if (srcUrl.startsWith('data:image/') && srcUrl.length <= 550000) return srcUrl;
     try {
       const img = await loadImage(srcUrl);
-      const maxW = 960;
-      const scale = Math.min(1, maxW / img.width);
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * scale);
-      c.height = Math.round(img.height * scale);
-      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-      return c.toDataURL('image/jpeg', 0.82);
+      return compressImageToDataUrl(img, 960);
     } catch {
       return srcUrl;
     }
@@ -419,7 +525,7 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
         photo_offset_y: opts?.offsetY ?? photoOffsetY,
         photo_zoom: opts?.zoom ?? photoZoom,
         photo_fit_mode: opts?.fitMode ?? photoFitMode,
-        uploaded_photos: nextPhotos,
+        uploaded_photos: deleteField(),
         email_recipients: EMAIL_RECIPIENTS,
         updated_at: new Date().toISOString(),
       }, { merge: true });
@@ -819,40 +925,54 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
       const reader = new FileReader();
       reader.onload = async () => {
         try {
+          setSyncingCloud(true);
+          setMessage(`Sedang mengupload & menyimpan foto satwa "${file.name}" ke Cloud...`);
           const img = await loadImage(String(reader.result));
-          const maxW = 1000;
-          const scale = Math.min(1, maxW / img.width);
-          const c = document.createElement('canvas');
-          c.width = Math.round(img.width * scale);
-          c.height = Math.round(img.height * scale);
-          c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-          const src = c.toDataURL('image/jpeg', 0.82);
+          const src = compressImageToDataUrl(img, 960);
           const photo: Photo = {
             id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             name: file.name.replace(/\.[^.]+$/, ''),
             category: 'upload',
             src,
           };
-          setUploaded(prev => {
-            const next = [...prev, photo];
-            try {
-              localStorage.setItem(STORAGE_PHOTOS, JSON.stringify(next));
-            } catch {
-              setMessage('Penyimpanan browser penuh. Hapus beberapa foto lama dulu.');
-              return prev;
-            }
-            setSelectedPhotoId(photo.id);
-            try {
-              localStorage.setItem(STORAGE_SELECTED, photo.id);
-            } catch {
-              /* abaikan */
-            }
-            syncSettingsToCloud(next, photo.id);
-            setMessage(`Foto satwa "${photo.name}" berhasil diupload & diaktifkan untuk laporan email otomatis.`);
-            return next;
+
+          // 1. Simpan sebagai dokumen tersendiri di Cloud Firestore agar langsung muncul di semua perangkat
+          await setDoc(doc(db, 'report_settings', `photo_${photo.id}`), {
+            id: photo.id,
+            name: photo.name,
+            category: 'upload',
+            src: photo.src,
+            created_at: new Date().toISOString(),
           });
+
+          // 2. Perbarui state lokal & cache localStorage (tanpa menggagalkan proses jika kuota localStorage penuh)
+          let nextList: Photo[] = [];
+          setUploaded(prev => {
+            const exists = prev.some(p => p.id === photo.id);
+            nextList = exists ? prev : [...prev, photo];
+            try {
+              localStorage.setItem(STORAGE_PHOTOS, JSON.stringify(nextList));
+            } catch {
+              /* abaikan jika kuota localStorage penuh karena foto sudah tersimpan di Cloud Firestore */
+            }
+            return nextList;
+          });
+
+          setSelectedPhotoId(photo.id);
+          try {
+            localStorage.setItem(STORAGE_SELECTED, photo.id);
+          } catch {
+            /* abaikan */
+          }
+
+          // 3. Sinkronkan satwa terpilih ke dokumen config untuk laporan email otomatis & perangkat lain
+          const listForSync = nextList.length > 0 ? nextList : [...uploaded, photo];
+          await syncSettingsToCloud(listForSync, photo.id);
+          setMessage(`Foto satwa "${photo.name}" berhasil disimpan ke Cloud & dapat diakses dari semua perangkat.`);
         } catch {
-          setMessage('Gagal membaca file gambar.');
+          setMessage('Gagal menyimpan foto satwa ke Cloud. Periksa koneksi internet Anda.');
+        } finally {
+          setSyncingCloud(false);
         }
       };
       reader.readAsDataURL(file);
@@ -860,7 +980,7 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
     e.target.value = '';
   };
 
-  const deletePhoto = (id: string) => {
+  const deletePhoto = async (id: string) => {
     const next = uploaded.filter(p => p.id !== id);
     const nextSel = selectedPhotoId === id ? 'b-simpanse' : selectedPhotoId;
     setUploaded(next);
@@ -871,7 +991,19 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
     } catch {
       /* abaikan */
     }
-    syncSettingsToCloud(next, nextSel);
+    try {
+      setSyncingCloud(true);
+      await deleteDoc(doc(db, 'report_settings', `photo_${id}`));
+      await setDoc(doc(db, 'report_settings', 'config'), {
+        deleted_photo_ids: arrayUnion(id),
+      }, { merge: true });
+    } catch {
+      /* abaikan */
+    } finally {
+      setSyncingCloud(false);
+    }
+    await syncSettingsToCloud(next, nextSel);
+    setMessage('Foto satwa berhasil dihapus dari Cloud & semua perangkat.');
   };
 
   const getBlob = (): Promise<Blob | null> =>

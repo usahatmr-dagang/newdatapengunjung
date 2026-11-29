@@ -2187,7 +2187,27 @@ def main():
                                 if delta_late_pengunjung > 0:
                                     print(f"🔄 [LATE-SYNC IWM] Mengoreksi Rekap Siang IWM +{delta_late_pengunjung} pengunjung dari transaksi siang (< {IWM_NIGHT_CUTOFF}) yang baru sync.")
             except Exception as e_pos:
-                print(f"⚠️ [IWM DETAIL POS] Gagal menarik pembanding Detail Transaksi Pos, menggunakan perhitungan standar: {e_pos}")
+                print(f"⚠️ [IWM DETAIL POS] Gagal menarik Detail Transaksi Pos (Error: {e_pos}).")
+                prev_iwm_malam_real = existing_shift_payload.get("iwm_malam_real")
+                if isinstance(prev_iwm_malam_real, list) and len(prev_iwm_malam_real) > 0:
+                    print("⚠️ [FALLBACK IWM MALAM] Mempertahankan data IWM Malam Real (>= 16:45:00) dari jam sebelumnya agar pemisahan jam transaksi tetap terjaga!")
+                    verified_iwm_night = True
+                    iwm_malam_real_list = prev_iwm_malam_real
+                    header_iwm = ["Timestamp", "Lokasi", "Karcis Anak", "Karcis Dewasa", "Parkir Gol I", "Parkir Gol II", "Parkir Gol III", "Parkir Motor", "Parkir Sepeda", "Total"]
+                    iwm_malam_real_rows = [header_iwm] + [
+                        ["", it.get("lokasi", ""), clean_number(str(it.get("karcis_anak", 0))), clean_number(str(it.get("karcis_dewasa", 0))),
+                         clean_number(str(it.get("parkir_gol_1", 0))), clean_number(str(it.get("parkir_gol_2", 0))), clean_number(str(it.get("parkir_gol_3", 0))),
+                         clean_number(str(it.get("parkir_motor", 0))), clean_number(str(it.get("parkir_sepeda", 0))), clean_number(str(it.get("total", 0)))]
+                        for it in prev_iwm_malam_real
+                    ]
+                    late_sync_iwm_payload = existing_shift_payload.get("late_sync_iwm")
+                    siang_iwm_prev = existing.get("siang", {}).get("iwm") or []
+                    iwm_siang_corrected_rows = [header_iwm] + [
+                        ["", it.get("lokasi", ""), clean_number(str(it.get("karcis_anak", 0))), clean_number(str(it.get("karcis_dewasa", 0))),
+                         clean_number(str(it.get("parkir_gol_1", 0))), clean_number(str(it.get("parkir_gol_2", 0))), clean_number(str(it.get("parkir_gol_3", 0))),
+                         clean_number(str(it.get("parkir_motor", 0))), clean_number(str(it.get("parkir_sepeda", 0))), clean_number(str(it.get("total", 0)))]
+                        for it in siang_iwm_prev
+                    ]
 
             # ------------------------------------------------------------------
             # C. REKALKULASI REKAP GABUNGAN SIANG & MALAM BERBASIS JAM TRANSAKSI REAL
@@ -2228,11 +2248,24 @@ def main():
                 rekap_siang_iwm = existing.get("siang", {}).get("rekap_iwm", {})
                 rekap_iwm_visit = hitung_rekap_malam({}, data_iwm, rekap_siang_iwm, str_v)
 
-            if verified_3a_night_by_time and verified_iwm_night:
-                rekap_visit = hitung_rekap_siang(data_3a_channels_malam_real, iwm_malam_real_rows, str_v)
-            else:
-                rekap_siang_data_visit = existing.get("siang", {}).get("rekap", {})
-                rekap_visit = hitung_rekap_malam(data_3a_channels_visit, data_iwm, rekap_siang_data_visit, str_v)
+            # Proteksi monotonik terpisah untuk Malam 3A dan Malam IWM
+            old_malam_3a = existing_shift_payload.get("rekap_3a", {})
+            old_malam_iwm = existing_shift_payload.get("rekap_iwm", {})
+            if old_malam_3a and rekap_3a_visit.get("total_pengunjung", 0) < old_malam_3a.get("total_pengunjung", 0):
+                print(f"⚠️ [MONOTONIC 3A MALAM] Mempertahankan rekap 3A Malam sebelumnya ({old_malam_3a.get('total_pengunjung')}).")
+                rekap_3a_visit = old_malam_3a.copy()
+                if existing_shift_payload.get("tickets_3a_by_channel_malam_real"):
+                    tickets_3a_by_channel_malam_real = existing_shift_payload.get("tickets_3a_by_channel_malam_real")
+            if old_malam_iwm and rekap_iwm_visit.get("total_pengunjung", 0) < old_malam_iwm.get("total_pengunjung", 0):
+                print(f"⚠️ [MONOTONIC IWM MALAM] Mempertahankan rekap IWM Malam sebelumnya ({old_malam_iwm.get('total_pengunjung')}).")
+                rekap_iwm_visit = old_malam_iwm.copy()
+                if existing_shift_payload.get("iwm_malam_real"):
+                    iwm_malam_real_list = existing_shift_payload.get("iwm_malam_real")
+
+            # Gabungkan Rekap Malam dari 3A Malam Real + IWM Malam Real secara independen
+            rekap_visit = rekap_3a_visit.copy()
+            for k_field in ("total_pengunjung", "anak", "dewasa", "pps", "tsa", "motor", "mobil", "bus", "bus_gol_1", "bus_gol_2", "sepeda"):
+                rekap_visit[k_field] = int(rekap_3a_visit.get(k_field, 0)) + int(rekap_iwm_visit.get(k_field, 0))
         else:
             rekap_visit = hitung_rekap_siang(data_3a_channels_visit, data_iwm, str_v)
             rekap_3a_visit = hitung_rekap_siang(data_3a_channels_visit, [["Header"]], str_v)

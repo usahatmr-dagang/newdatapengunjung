@@ -9,6 +9,7 @@ import { ScraperStatus } from './components/ScraperStatus';
 import { MonthlyReport } from './components/MonthlyReport';
 import { YearlyReport } from './components/YearlyReport';
 import { LaporanWA } from './components/LaporanWA';
+import { LoginPage, verifyStoredSession, clearStoredSession } from './components/LoginPage';
 import { 
   Settings, 
   Zap,
@@ -16,14 +17,33 @@ import {
   Clock,
   Calendar,
   BarChart2,
-  Send
+  Send,
+  LogOut
 } from 'lucide-react';
 
 function App() {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'riwayat_jam' | 'laporan_wa' | 'status' | 'bulanan' | 'tahunan'>('dashboard');
   const [records, setRecords] = useState<DailyRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
   useEffect(() => {
+    let mounted = true;
+    verifyStoredSession().then(valid => {
+      if (mounted) {
+        setIsAuthenticated(valid);
+        setAuthChecking(false);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
     const fetchData = async () => {
       try {
         setLoading(true);
@@ -46,7 +66,33 @@ function App() {
     };
 
     fetchData();
-  }, []);
+  }, [isAuthenticated]);
+
+  const handleLogout = () => {
+    clearStoredSession();
+    setIsAuthenticated(false);
+    setRecords([]);
+  };
+
+  if (authChecking) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', background: '#090d16' }}>
+        <div style={{
+          width: '40px',
+          height: '40px',
+          border: '3px solid rgba(16, 185, 129, 0.2)',
+          borderTopColor: '#10b981',
+          borderRadius: '50%',
+          animation: 'spin 1s linear infinite'
+        }} />
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <LoginPage onSuccess={() => setIsAuthenticated(true)} />;
+  }
 
   return (
     <div className="app-container">
@@ -107,6 +153,15 @@ function App() {
           >
             <Settings size={16} />
             Scraper Otomatis
+          </button>
+          <button
+            className="nav-tab"
+            onClick={handleLogout}
+            title="Keluar & Kunci Dashboard"
+            style={{ color: '#f87171', borderColor: 'rgba(248, 113, 113, 0.25)' }}
+          >
+            <LogOut size={16} />
+            Keluar
           </button>
         </div>
       </header>

@@ -1210,6 +1210,8 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
     driver.get("about:blank")
     render_payload = {
         "titleLine": title_line,
+        "isMalam": bool(is_malam_report),
+        "headingText": "DATA PENGUNJUNG RAGUNAN MALAM" if is_malam_report else "DATA PENGUNJUNG",
         "dewasa": int(metrics_source.get("dewasa", 0)),
         "anak": int(metrics_source.get("anak", 0)),
         "total": int(metrics_source.get("total_pengunjung", 0)),
@@ -1372,15 +1374,24 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                         ctx.drawImage(dkiImg, 90 - lw / 2, 18, lw, lh);
                     }
 
-                    // Judul
+                    // Judul (khusus Laporan Data Malam: DATA PENGUNJUNG RAGUNAN MALAM)
+                    const isMalam = !!cfg.isMalam;
+                    const headingText = cfg.headingText || (isMalam ? 'DATA PENGUNJUNG RAGUNAN MALAM' : 'DATA PENGUNJUNG');
                     ctx.textAlign = 'left';
                     ctx.textBaseline = 'alphabetic';
-                    ctx.font = '900 33px Arial, sans-serif';
-                    ctx.lineWidth = 7;
+                    let headingSize = isMalam ? 22 : 33;
+                    ctx.font = `900 ${headingSize}px Arial, sans-serif`;
+                    if (isMalam) {
+                        while (ctx.measureText(headingText).width > 382 && headingSize > 16) {
+                            headingSize -= 0.5;
+                            ctx.font = `900 ${headingSize}px Arial, sans-serif`;
+                        }
+                    }
+                    ctx.lineWidth = isMalam ? 5.5 : 7;
                     ctx.strokeStyle = '#ffffff';
-                    ctx.strokeText('DATA PENGUNJUNG', 172, 56);
+                    ctx.strokeText(headingText, 172, 56);
                     ctx.fillStyle = '#3b8728';
-                    ctx.fillText('DATA PENGUNJUNG', 172, 56);
+                    ctx.fillText(headingText, 172, 56);
 
                     // Badge tanggal
                     roundRect(172, 72, 376, 40, 8);
@@ -1566,13 +1577,15 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
 
     try:
         msg = MIMEMultipart("related")
-        msg["Subject"] = f"Laporan Data Pengunjung TMR - {title_line}"
+        email_title_prefix = "Laporan Data Pengunjung Ragunan Malam" if is_malam_report else "Laporan Data Pengunjung TMR"
+        email_h2_title = "Laporan Data Pengunjung Ragunan Malam" if is_malam_report else "Laporan Data Pengunjung Taman Margasatwa Ragunan"
+        msg["Subject"] = f"{email_title_prefix} - {title_line}"
         msg["From"] = f"TMR Scraper Dashboard <{gmail_user}>"
         msg["To"] = ", ".join(recipients)
 
         html_body = f"""
         <div style="font-family: Arial, sans-serif; color: #1f2937; max-width: 720px;">
-            <h2 style="color: #15803d; margin-bottom: 4px;">Laporan Data Pengunjung Taman Margasatwa Ragunan</h2>
+            <h2 style="color: #15803d; margin-bottom: 4px;">{email_h2_title}</h2>
             <p style="margin-top: 0; color: #4b5563;"><strong>{title_line}</strong></p>
             <div style="margin: 16px 0;">
                 <img src="cid:laporan_infografis" alt="Laporan Pengunjung TMR" style="max-width: 100%; border-radius: 10px; border: 1px solid #d1d5db;" />

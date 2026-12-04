@@ -692,15 +692,24 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
         drawEmoji(ctx, '🏛️', 90, 58, 40);
       }
 
-      // 5. Judul DATA PENGUNJUNG
+      // 5. Judul DATA PENGUNJUNG (khusus Laporan Data Malam: DATA PENGUNJUNG RAGUNAN MALAM)
+      const isMalamSlot = slot === 'malam';
+      const headingText = isMalamSlot ? 'DATA PENGUNJUNG RAGUNAN MALAM' : 'DATA PENGUNJUNG';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
-      ctx.font = '900 33px Outfit, Arial, sans-serif';
-      ctx.lineWidth = 7;
+      let headingSize = isMalamSlot ? 22 : 33;
+      ctx.font = `900 ${headingSize}px Outfit, Arial, sans-serif`;
+      if (isMalamSlot) {
+        while (ctx.measureText(headingText).width > 382 && headingSize > 16) {
+          headingSize -= 0.5;
+          ctx.font = `900 ${headingSize}px Outfit, Arial, sans-serif`;
+        }
+      }
+      ctx.lineWidth = isMalamSlot ? 5.5 : 7;
       ctx.strokeStyle = '#ffffff';
-      ctx.strokeText('DATA PENGUNJUNG', 172, 56);
+      ctx.strokeText(headingText, 172, 56);
       ctx.fillStyle = '#3b8728';
-      ctx.fillText('DATA PENGUNJUNG', 172, 56);
+      ctx.fillText(headingText, 172, 56);
 
       // 6. Badge tanggal (oranye dengan garis putus-putus, ukuran kompak di sisi kiri)
       roundRect(ctx, 172, 72, 376, 40, 8);
@@ -902,7 +911,7 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
     return () => {
       cancelled = true;
     };
-  }, [metrics, titleLine, selectedPhoto, weather, photoOffsetX, photoOffsetY, photoZoom, photoFitMode]);
+  }, [metrics, titleLine, slot, selectedPhoto, weather, photoOffsetX, photoOffsetY, photoZoom, photoFitMode]);
 
   const choosePhoto = (id: string) => {
     setSelectedPhotoId(id);

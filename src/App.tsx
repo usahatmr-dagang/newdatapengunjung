@@ -3,6 +3,7 @@ import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from './lib/firebase';
 
 import type { DailyRecord } from './types';
+import { subscribeAdjustments, type DataAdjustment } from './lib/adjustments';
 import { DashboardPengunjung } from './components/DashboardPengunjung';
 import { HourlyHistory } from './components/HourlyHistory';
 import { ScraperStatus } from './components/ScraperStatus';
@@ -24,6 +25,7 @@ import {
 function App() {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'riwayat_jam' | 'laporan_wa' | 'status' | 'bulanan' | 'tahunan'>('dashboard');
   const [records, setRecords] = useState<DailyRecord[]>([]);
+  const [adjustments, setAdjustments] = useState<DataAdjustment[]>([]);
   const [loading, setLoading] = useState(true);
   const [authChecking, setAuthChecking] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -66,12 +68,17 @@ function App() {
     };
 
     fetchData();
+    const unsubAdjustments = subscribeAdjustments(setAdjustments);
+    return () => {
+      unsubAdjustments();
+    };
   }, [isAuthenticated]);
 
   const handleLogout = () => {
     clearStoredSession();
     setIsAuthenticated(false);
     setRecords([]);
+    setAdjustments([]);
   };
 
   if (authChecking) {
@@ -185,14 +192,14 @@ function App() {
           </div>
         ) : (
           <>
-            {activeTab === 'dashboard' && <DashboardPengunjung data={records} />}
-            {activeTab === 'riwayat_jam' && <HourlyHistory data={records} />}
-            {activeTab === 'laporan_wa' && <LaporanWA data={records} />}
+            {activeTab === 'dashboard' && <DashboardPengunjung data={records} adjustments={adjustments} />}
+            {activeTab === 'riwayat_jam' && <HourlyHistory data={records} adjustments={adjustments} />}
+            {activeTab === 'laporan_wa' && <LaporanWA data={records} adjustments={adjustments} />}
             {activeTab === 'status' && (
               <ScraperStatus data={records} />
             )}
-            {activeTab === 'bulanan' && <MonthlyReport />}
-            {activeTab === 'tahunan' && <YearlyReport />}
+            {activeTab === 'bulanan' && <MonthlyReport adjustments={adjustments} />}
+            {activeTab === 'tahunan' && <YearlyReport adjustments={adjustments} />}
           </>
         )}
       </main>

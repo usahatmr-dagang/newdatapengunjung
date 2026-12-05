@@ -15,6 +15,7 @@ import {
 import { Line } from 'react-chartjs-2';
 import { Calendar, Users } from 'lucide-react';
 import type { DailyRecord } from '../types';
+import { applyAdjustmentsToMetrics, type DataAdjustment } from '../lib/adjustments';
 
 ChartJS.register(
   CategoryScale, LinearScale, PointElement, LineElement, BarElement,
@@ -39,7 +40,11 @@ const safeNum = (val: any) => {
   return isNaN(parsed) ? 0 : parsed;
 };
 
-export const MonthlyReport: React.FC = () => {
+interface MonthlyReportProps {
+  adjustments?: DataAdjustment[];
+}
+
+export const MonthlyReport: React.FC<MonthlyReportProps> = ({ adjustments = [] }) => {
   const [data, setData] = useState<MonthlyRecord[]>([]);
   const [rawDocs, setRawDocs] = useState<DailyRecord[]>([]);
   const [selectedMonthStr, setSelectedMonthStr] = useState<string>('');
@@ -53,40 +58,6 @@ export const MonthlyReport: React.FC = () => {
         const snapshot = await getDocs(collection(db, 'daily_records'));
         const docs = snapshot.docs.map(doc => doc.data() as any);
         setRawDocs(docs);
-        
-        const monthlyMap: Record<string, MonthlyRecord> = {};
-        
-        docs.forEach((row: any) => {
-           const dateStr = row.date || '';
-           if (!dateStr) return;
-           const monthStr = dateStr.substring(0, 7); // YYYY-MM
-           
-           if (!monthlyMap[monthStr]) {
-             monthlyMap[monthStr] = {
-               month: monthStr,
-               total_pengunjung: 0,
-               motor: 0, mobil: 0, bus: 0, sepeda: 0,
-               pps: 0, tsa: 0, anak: 0, dewasa: 0
-             };
-           }
-           
-           const r = monthlyMap[monthStr];
-           const s = row.siang?.rekap || {};
-           const m = row.malam?.rekap || {};
-           
-           r.total_pengunjung += safeNum(s.total_pengunjung) + safeNum(m.total_pengunjung);
-           r.motor += safeNum(s.motor) + safeNum(m.motor);
-           r.mobil += safeNum(s.mobil) + safeNum(m.mobil);
-           r.bus += safeNum(s.bus) + safeNum(m.bus);
-           r.sepeda += safeNum(s.sepeda) + safeNum(m.sepeda);
-           r.pps += safeNum(s.pps) + safeNum(m.pps);
-           r.tsa += safeNum(s.tsa) + safeNum(m.tsa);
-           r.anak += safeNum(s.anak) + safeNum(m.anak);
-           r.dewasa += safeNum(s.dewasa) + safeNum(m.dewasa);
-        });
-        
-        const sorted = Object.values(monthlyMap).sort((a, b) => b.month.localeCompare(a.month));
-        setData(sorted);
       } catch (err: any) {
         setError(err.message);
       } finally {
@@ -95,6 +66,42 @@ export const MonthlyReport: React.FC = () => {
     };
     fetchMonthlyData();
   }, []);
+
+  useEffect(() => {
+    const monthlyMap: Record<string, MonthlyRecord> = {};
+
+    rawDocs.forEach((row: any) => {
+      const dateStr = row.date || '';
+      if (!dateStr) return;
+      const monthStr = dateStr.substring(0, 7); // YYYY-MM
+
+      if (!monthlyMap[monthStr]) {
+        monthlyMap[monthStr] = {
+          month: monthStr,
+          total_pengunjung: 0,
+          motor: 0, mobil: 0, bus: 0, sepeda: 0,
+          pps: 0, tsa: 0, anak: 0, dewasa: 0
+        };
+      }
+
+      const r = monthlyMap[monthStr];
+      const s = row.siang?.rekap ? applyAdjustmentsToMetrics(row.siang.rekap, adjustments, dateStr, 'siang') : ({} as any);
+      const m = row.malam?.rekap ? applyAdjustmentsToMetrics(row.malam.rekap, adjustments, dateStr, 'malam') : ({} as any);
+
+      r.total_pengunjung += safeNum(s.total_pengunjung) + safeNum(m.total_pengunjung);
+      r.motor += safeNum(s.motor) + safeNum(m.motor);
+      r.mobil += safeNum(s.mobil) + safeNum(m.mobil);
+      r.bus += safeNum(s.bus) + safeNum(m.bus);
+      r.sepeda += safeNum(s.sepeda) + safeNum(m.sepeda);
+      r.pps += safeNum(s.pps) + safeNum(m.pps);
+      r.tsa += safeNum(s.tsa) + safeNum(m.tsa);
+      r.anak += safeNum(s.anak) + safeNum(m.anak);
+      r.dewasa += safeNum(s.dewasa) + safeNum(m.dewasa);
+    });
+
+    const sorted = Object.values(monthlyMap).sort((a, b) => b.month.localeCompare(a.month));
+    setData(sorted);
+  }, [rawDocs, adjustments]);
 
   const formatNumber = (num: number) => new Intl.NumberFormat('id-ID').format(num || 0);
   
@@ -257,8 +264,9 @@ export const MonthlyReport: React.FC = () => {
                 .filter((d: any) => (d.date || '').startsWith(selectedMonthStr))
                 .sort((a: any, b: any) => (b.date || '').localeCompare(a.date || ''))
                 .map((row: any) => {
-                  const s = row.siang?.rekap || {};
-                  const m = row.malam?.rekap || {};
+                  const dateStr = row.date || '';
+                  const s = row.siang?.rekap ? applyAdjustmentsToMetrics(row.siang.rekap, adjustments, dateStr, 'siang') : ({} as any);
+                  const m = row.malam?.rekap ? applyAdjustmentsToMetrics(row.malam.rekap, adjustments, dateStr, 'malam') : ({} as any);
                   const total = safeNum(s.total_pengunjung) + safeNum(m.total_pengunjung);
                   const dewasa = safeNum(s.dewasa) + safeNum(m.dewasa);
                   const anak = safeNum(s.anak) + safeNum(m.anak);

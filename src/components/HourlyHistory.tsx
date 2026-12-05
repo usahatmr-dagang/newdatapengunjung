@@ -13,6 +13,7 @@ import {
 } from 'chart.js';
 import { Clock, TrendingUp, Users, Calendar, RefreshCw, Layers, Ticket, MapPin } from 'lucide-react';
 import type { DailyRecord, LateSyncIWMInfo } from '../types';
+import { formatAdjustmentSummary, type DataAdjustment } from '../lib/adjustments';
 
 ChartJS.register(
   CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler
@@ -84,6 +85,7 @@ interface ParsedSnapshotBreakdown {
 
 interface HourlyHistoryProps {
   data: DailyRecord[];
+  adjustments?: DataAdjustment[];
 }
 
 const emptyMetrics = (): SourceMetrics => ({
@@ -332,8 +334,12 @@ const extractRawIWM = (iwmList: any[] | undefined, fallbackRekapIWM?: any): {
   return { total, byLokasi };
 };
 
-export const HourlyHistory: React.FC<HourlyHistoryProps> = ({ data }) => {
+export const HourlyHistory: React.FC<HourlyHistoryProps> = ({ data, adjustments = [] }) => {
   const [selectedDate, setSelectedDate] = useState<string>(data[0]?.date || '');
+  const dateAdjustments = useMemo(
+    () => adjustments.filter(a => a.date === selectedDate),
+    [adjustments, selectedDate]
+  );
   const [history, setHistory] = useState<HistorySnapshot[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1023,6 +1029,35 @@ export const HourlyHistory: React.FC<HourlyHistoryProps> = ({ data }) => {
           Refresh
         </button>
       </div>
+
+      {dateAdjustments.length > 0 && (
+        <div
+          className="glass-panel"
+          style={{
+            borderLeft: '4px solid #38bdf8',
+            background: 'rgba(56, 189, 248, 0.08)',
+            padding: '12px 18px',
+            fontSize: '0.84rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
+          <strong style={{ color: '#7dd3fc' }}>
+            ℹ️ Catatan Koreksi Aktif ({dateAdjustments.length}) — Tabel Riwayat 15 Menit Tetap Menampilkan Data Asli 3A &amp; IWM (Log Audit)
+          </strong>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', color: 'var(--text-secondary)' }}>
+            {dateAdjustments.map(adj => (
+              <span key={adj.id} style={{ background: 'rgba(0,0,0,0.28)', padding: '3px 9px', borderRadius: '6px', fontSize: '0.78rem' }}>
+                [Shift {adj.shift.toUpperCase()}] <strong style={{ color: '#fff' }}>{formatAdjustmentSummary(adj)}</strong> — {adj.note}
+              </span>
+            ))}
+          </div>
+          <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+            Hasil koreksi di atas diterapkan otomatis pada Dashboard Pengunjung, Laporan WA, Email Otomatis, serta Laporan Bulanan &amp; Tahunan.
+          </span>
+        </div>
+      )}
 
       {/* Status */}
       {loading && (

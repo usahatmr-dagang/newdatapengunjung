@@ -1,16 +1,24 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import type { DailyRecord } from '../types';
+import {
+  applyAdjustmentsToMetrics,
+  formatAdjustmentSummary,
+  type DataAdjustment,
+} from '../lib/adjustments';
+import { DataAdjustmentModal } from './DataAdjustmentModal';
 import './DashboardInfografis.css';
-import { CloudRain, Sun, Cloud, CloudLightning } from 'lucide-react';
+import { CloudRain, Sun, Cloud, CloudLightning, Pencil } from 'lucide-react';
 
 interface DashboardPengunjungProps {
   data: DailyRecord[];
+  adjustments?: DataAdjustment[];
 }
 
-export const DashboardPengunjung: React.FC<DashboardPengunjungProps> = ({ data }) => {
+export const DashboardPengunjung: React.FC<DashboardPengunjungProps> = ({ data, adjustments = [] }) => {
   const [shiftTab, setShiftTab] = useState<'siang' | 'malam' | 'kumulatif'>('kumulatif');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
+  const [showAdjustModal, setShowAdjustModal] = useState<boolean>(false);
 
   const [weather, setWeather] = useState({ temp: 31, desc: 'Memuat...', icon: 'cloud' });
 
@@ -145,39 +153,44 @@ export const DashboardPengunjung: React.FC<DashboardPengunjungProps> = ({ data }
   const filteredRecords = data.filter(r => r.date >= startDate && r.date <= endDate);
   const latestRecord = filteredRecords[0];
 
-  const getFieldVal = (r: DailyRecord, key: string): number => {
-    const siangVal = (r.siang?.rekap as any)?.[key] || 0;
-    const malamVal = (r.malam?.rekap as any)?.[key] || 0;
-    
-    if (shiftTab === 'siang') return siangVal;
-    if (shiftTab === 'malam') return malamVal;
-    
-    if (r.siang && r.malam && r.siang.last_run === r.malam.last_run) {
-      return siangVal;
-    }
-    return siangVal + malamVal;
+  const activeAdjustments = useMemo(() => {
+    return adjustments.filter(a => {
+      if (a.date < startDate || a.date > endDate) return false;
+      if (shiftTab === 'kumulatif') return true;
+      return a.shift === shiftTab;
+    });
+  }, [adjustments, startDate, endDate, shiftTab]);
+
+  const getAdjustedShiftRekap = (r: DailyRecord, shift: 'siang' | 'malam'): any => {
+    const raw = shift === 'siang' ? r.siang?.rekap : r.malam?.rekap;
+    if (!raw) return {};
+    return applyAdjustmentsToMetrics(raw, adjustments, r.date, shift);
   };
 
   const rekap = filteredRecords.reduce((acc, r) => {
     let currentRekap: any = {};
     if (shiftTab === 'siang') {
-      currentRekap = r.siang?.rekap || {};
+      currentRekap = getAdjustedShiftRekap(r, 'siang');
     } else if (shiftTab === 'malam') {
-      currentRekap = r.malam?.rekap || {};
+      currentRekap = getAdjustedShiftRekap(r, 'malam');
     } else {
+      const sAdj = getAdjustedShiftRekap(r, 'siang');
+      const mAdj = getAdjustedShiftRekap(r, 'malam');
+      const sameRun = Boolean(r.siang && r.malam && r.siang.last_run === r.malam.last_run);
+      const sumKey = (key: string) => sameRun ? (sAdj[key] || 0) : ((sAdj[key] || 0) + (mAdj[key] || 0));
       currentRekap = {
-        total_pengunjung: getFieldVal(r, 'total_pengunjung'),
-        motor: getFieldVal(r, 'motor'),
-        mobil: getFieldVal(r, 'mobil'),
-        bus: getFieldVal(r, 'bus'),
-        sepeda: getFieldVal(r, 'sepeda'),
-        pps: getFieldVal(r, 'pps'),
-        tsa: getFieldVal(r, 'tsa'),
-        anak: getFieldVal(r, 'anak'),
-        dewasa: getFieldVal(r, 'dewasa'),
-        bus_gol_1: getFieldVal(r, 'bus_gol_1'),
-        bus_gol_2: getFieldVal(r, 'bus_gol_2'),
-        boogy_car: getFieldVal(r, 'boogy_car'),
+        total_pengunjung: sumKey('total_pengunjung'),
+        motor: sumKey('motor'),
+        mobil: sumKey('mobil'),
+        bus: sumKey('bus'),
+        sepeda: sumKey('sepeda'),
+        pps: sumKey('pps'),
+        tsa: sumKey('tsa'),
+        anak: sumKey('anak'),
+        dewasa: sumKey('dewasa'),
+        bus_gol_1: sumKey('bus_gol_1'),
+        bus_gol_2: sumKey('bus_gol_2'),
+        boogy_car: sumKey('boogy_car'),
         update_str: r.malam?.rekap?.update_str || r.siang?.rekap?.update_str || '-',
         tanggal_str: r.malam?.rekap?.tanggal_str || r.siang?.rekap?.tanggal_str || '-',
         jam_str: r.malam?.rekap?.jam_str || r.siang?.rekap?.jam_str || '-'
@@ -386,7 +399,61 @@ export const DashboardPengunjung: React.FC<DashboardPengunjungProps> = ({ data }
           <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} style={{ background: 'rgba(0, 0, 0, 0.2)', border: '1px solid var(--panel-border)', borderRadius: '6px', padding: '6px 12px', color: '#ffffff' }} />
           <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} style={{ background: 'rgba(0, 0, 0, 0.2)', border: '1px solid var(--panel-border)', borderRadius: '6px', padding: '6px 12px', color: '#ffffff' }} />
         </div>
+
+        <button
+          className="btn"
+          onClick={() => setShowAdjustModal(true)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            background: activeAdjustments.length > 0 ? 'rgba(16, 185, 129, 0.16)' : 'rgba(99, 102, 241, 0.16)',
+            border: activeAdjustments.length > 0 ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(99, 102, 241, 0.4)',
+            color: activeAdjustments.length > 0 ? '#6ee7b7' : '#c7d2fe',
+            fontWeight: 600,
+          }}
+        >
+          <Pencil size={15} />
+          Koreksi / Edit Data
+          {activeAdjustments.length > 0 && (
+            <span style={{ background: '#10b981', color: '#052e16', borderRadius: '999px', padding: '1px 7px', fontSize: '0.72rem', fontWeight: 800 }}>
+              {activeAdjustments.length}
+            </span>
+          )}
+        </button>
       </div>
+
+      {activeAdjustments.length > 0 && (
+        <div
+          className="glass-panel"
+          style={{
+            padding: '12px 18px',
+            borderLeft: '4px solid #10b981',
+            background: 'rgba(16, 185, 129, 0.08)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.84rem' }}>
+            <strong style={{ color: '#34d399' }}>
+              ✏️ Data Terkoreksi ({activeAdjustments.length} penyesuaian aktif diterapkan)
+            </strong>
+            <div style={{ color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {activeAdjustments.map(adj => (
+                <span key={adj.id} style={{ background: 'rgba(0,0,0,0.28)', padding: '2px 8px', borderRadius: '6px', fontSize: '0.78rem' }}>
+                  [{adj.date} • {adj.shift.toUpperCase()}] <strong style={{ color: '#fff' }}>{formatAdjustmentSummary(adj)}</strong> ({adj.note})
+                </span>
+              ))}
+            </div>
+          </div>
+          <button className="btn btn-sm" onClick={() => setShowAdjustModal(true)} style={{ fontSize: '0.78rem' }}>
+            Kelola Koreksi
+          </button>
+        </div>
+      )}
 
       {/* The Infographic Dashboard */}
       <div 
@@ -578,6 +645,15 @@ export const DashboardPengunjung: React.FC<DashboardPengunjungProps> = ({ data }
         })()}
 
       </div>
+
+      <DataAdjustmentModal
+        isOpen={showAdjustModal}
+        onClose={() => setShowAdjustModal(false)}
+        records={data}
+        adjustments={adjustments}
+        initialDate={endDate || startDate || data[0]?.date || ''}
+        initialShift={shiftTab === 'siang' ? 'siang' : 'malam'}
+      />
 
     </div>
   );

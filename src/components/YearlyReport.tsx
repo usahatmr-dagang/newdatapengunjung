@@ -12,6 +12,7 @@ import {
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import { CalendarDays, TrendingUp } from 'lucide-react';
+import { applyAdjustmentsToMetrics, type DataAdjustment } from '../lib/adjustments';
 
 ChartJS.register(
   CategoryScale, LinearScale, BarElement,
@@ -31,7 +32,12 @@ interface YearlyRecord {
   dewasa: number;
 }
 
-export const YearlyReport: React.FC = () => {
+interface YearlyReportProps {
+  adjustments?: DataAdjustment[];
+}
+
+export const YearlyReport: React.FC<YearlyReportProps> = ({ adjustments = [] }) => {
+  const [rawDocs, setRawDocs] = useState<any[]>([]);
   const [data, setData] = useState<YearlyRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -42,45 +48,7 @@ export const YearlyReport: React.FC = () => {
         setLoading(true);
         const snapshot = await getDocs(collection(db, 'daily_records'));
         const docs = snapshot.docs.map(doc => doc.data());
-        
-        const yearlyMap: Record<string, YearlyRecord> = {};
-        
-        const safeNum = (val: any) => {
-           const parsed = parseInt(val, 10);
-           return isNaN(parsed) ? 0 : parsed;
-        };
-
-        docs.forEach(data => {
-           const dateStr = data.date || '';
-           if (!dateStr) return;
-           const yearStr = dateStr.substring(0, 4); // YYYY
-           
-           if (!yearlyMap[yearStr]) {
-             yearlyMap[yearStr] = {
-               year: yearStr,
-               total_pengunjung: 0,
-               motor: 0, mobil: 0, bus: 0, sepeda: 0,
-               pps: 0, tsa: 0, anak: 0, dewasa: 0
-             };
-           }
-           
-           const r = yearlyMap[yearStr];
-           const s = data.siang?.rekap || {};
-           const m = data.malam?.rekap || {};
-           
-           r.total_pengunjung += safeNum(s.total_pengunjung) + safeNum(m.total_pengunjung);
-           r.motor += safeNum(s.motor) + safeNum(m.motor);
-           r.mobil += safeNum(s.mobil) + safeNum(m.mobil);
-           r.bus += safeNum(s.bus) + safeNum(m.bus);
-           r.sepeda += safeNum(s.sepeda) + safeNum(m.sepeda);
-           r.pps += safeNum(s.pps) + safeNum(m.pps);
-           r.tsa += safeNum(s.tsa) + safeNum(m.tsa);
-           r.anak += safeNum(s.anak) + safeNum(m.anak);
-           r.dewasa += safeNum(s.dewasa) + safeNum(m.dewasa);
-        });
-        
-        const sorted = Object.values(yearlyMap).sort((a, b) => b.year.localeCompare(a.year));
-        setData(sorted);
+        setRawDocs(docs);
       } catch (err: any) {
         setError(err.message);
       } finally {
@@ -89,6 +57,47 @@ export const YearlyReport: React.FC = () => {
     };
     fetchYearlyData();
   }, []);
+
+  useEffect(() => {
+    const yearlyMap: Record<string, YearlyRecord> = {};
+
+    const safeNum = (val: any) => {
+      const parsed = parseInt(val, 10);
+      return isNaN(parsed) ? 0 : parsed;
+    };
+
+    rawDocs.forEach(item => {
+      const dateStr = item.date || '';
+      if (!dateStr) return;
+      const yearStr = dateStr.substring(0, 4); // YYYY
+
+      if (!yearlyMap[yearStr]) {
+        yearlyMap[yearStr] = {
+          year: yearStr,
+          total_pengunjung: 0,
+          motor: 0, mobil: 0, bus: 0, sepeda: 0,
+          pps: 0, tsa: 0, anak: 0, dewasa: 0
+        };
+      }
+
+      const r = yearlyMap[yearStr];
+      const s = item.siang?.rekap ? applyAdjustmentsToMetrics(item.siang.rekap, adjustments, dateStr, 'siang') : ({} as any);
+      const m = item.malam?.rekap ? applyAdjustmentsToMetrics(item.malam.rekap, adjustments, dateStr, 'malam') : ({} as any);
+
+      r.total_pengunjung += safeNum(s.total_pengunjung) + safeNum(m.total_pengunjung);
+      r.motor += safeNum(s.motor) + safeNum(m.motor);
+      r.mobil += safeNum(s.mobil) + safeNum(m.mobil);
+      r.bus += safeNum(s.bus) + safeNum(m.bus);
+      r.sepeda += safeNum(s.sepeda) + safeNum(m.sepeda);
+      r.pps += safeNum(s.pps) + safeNum(m.pps);
+      r.tsa += safeNum(s.tsa) + safeNum(m.tsa);
+      r.anak += safeNum(s.anak) + safeNum(m.anak);
+      r.dewasa += safeNum(s.dewasa) + safeNum(m.dewasa);
+    });
+
+    const sorted = Object.values(yearlyMap).sort((a, b) => b.year.localeCompare(a.year));
+    setData(sorted);
+  }, [rawDocs, adjustments]);
 
   const formatNumber = (num: number) => new Intl.NumberFormat('id-ID').format(num || 0);
 

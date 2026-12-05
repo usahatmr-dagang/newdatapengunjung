@@ -1,11 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Upload, Trash2, Copy, Image as ImageIcon, Mail, CheckCircle, Sliders, RotateCcw } from 'lucide-react';
+import { Download, Upload, Trash2, Copy, Image as ImageIcon, Mail, CheckCircle, Sliders, RotateCcw, Pencil } from 'lucide-react';
 import { arrayUnion, collection, deleteDoc, deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { DailyRecord } from '../types';
+import {
+  applyAdjustmentsToMetrics,
+  filterMatchingAdjustments,
+  formatAdjustmentSummary,
+  type DataAdjustment,
+} from '../lib/adjustments';
+import { DataAdjustmentModal } from './DataAdjustmentModal';
 
 interface LaporanWAProps {
   data: DailyRecord[];
+  adjustments?: DataAdjustment[];
 }
 
 type Slot = '10:00' | '12:00' | 'penutupan' | 'malam' | 'terkini';
@@ -123,7 +131,49 @@ const sumMetrics = (a: Metrics, b: Metrics): Metrics => ({
   jamData: b.jamData || a.jamData,
 });
 
-const getMetrics = (record: DailyRecord | undefined, slot: Slot): Metrics | null => {
+const applyAdjToWaMetrics = (
+  m: Metrics,
+  adjustments: DataAdjustment[],
+  date: string,
+  shift: 'siang' | 'malam',
+  cutoffJam?: string
+): Metrics => {
+  const adjusted = applyAdjustmentsToMetrics(
+    {
+      dewasa: m.dewasa,
+      anak: m.anak,
+      total_pengunjung: m.total,
+      sepeda: m.sepeda,
+      motor: m.motor,
+      mobil: m.mobil,
+      bus: m.bus,
+      tsa: m.tsa,
+      pps: m.pps,
+    },
+    adjustments,
+    date,
+    shift,
+    cutoffJam
+  );
+  return {
+    dewasa: adjusted.dewasa,
+    anak: adjusted.anak,
+    total: adjusted.total_pengunjung,
+    sepeda: adjusted.sepeda,
+    motor: adjusted.motor,
+    mobil: adjusted.mobil,
+    bus: adjusted.bus,
+    tsa: adjusted.tsa,
+    pps: adjusted.pps,
+    jamData: m.jamData,
+  };
+};
+
+const getMetrics = (
+  record: DailyRecord | undefined,
+  slot: Slot,
+  adjustments: DataAdjustment[] = []
+): Metrics | null => {
   if (!record) return null;
   const cut = SLOT_CFG[slot].cut;
   const siangHist: any[] = (record.siang?.history || []).slice().sort((a: any, b: any) => String(a.jam).localeCompare(String(b.jam)));
@@ -133,48 +183,57 @@ const getMetrics = (record: DailyRecord | undefined, slot: Slot): Metrics | null
   const malamRekap = record.malam?.rekap as any;
 
   if (slot === 'terkini') {
-    const s: Metrics | null = siangRekap
+    const sRaw: Metrics | null = siangRekap
       ? fromSnapshot({ ...siangRekap, total_pengunjung: siangRekap.total_pengunjung, jam: String(siangRekap.jam_str || '').slice(0, 5) })
       : null;
-    const m: Metrics | null = malamRekap
+    const mRaw: Metrics | null = malamRekap
       ? fromSnapshot({ ...malamRekap, total_pengunjung: malamRekap.total_pengunjung, jam: String(malamRekap.jam_str || '').slice(0, 5) })
       : null;
+    const s = sRaw ? applyAdjToWaMetrics(sRaw, adjustments, record.date, 'siang') : null;
+    const m = mRaw ? applyAdjToWaMetrics(mRaw, adjustments, record.date, 'malam') : null;
     if (s && m) return sumMetrics(s, m);
     return s || m;
   }
 
   if (slot === 'penutupan') {
     const candidates1645 = siangHist.filter(h => String(h.jam) <= '16:45');
-    if (candidates1645.length > 0) return fromSnapshot(candidates1645[candidates1645.length - 1]);
-    if (siangRekap) return fromSnapshot({ ...siangRekap, jam: String(siangRekap.jam_str || '16:45').slice(0, 5) });
+    if (candidates1645.length > 0) {
+      return applyAdjToWaMetrics(fromSnapshot(candidates1645[candidates1645.length - 1]), adjustments, record.date, 'siang', '16:45');
+    }
+    if (siangRekap) {
+      return applyAdjToWaMetrics(fromSnapshot({ ...siangRekap, jam: String(siangRekap.jam_str || '16:45').slice(0, 5) }), adjustments, record.date, 'siang', '16:45');
+    }
   }
 
   if (slot === 'malam') {
     if (!record.malam) return null;
     const targetMalamJam = getMalamTargetJam(record.date);
     const candidatesMalam = malamHist.filter(h => String(h.jam) <= targetMalamJam);
+    let baseMalam: Metrics | null = null;
     if (candidatesMalam.length > 0) {
       const snapM = fromSnapshot(candidatesMalam[candidatesMalam.length - 1]);
       // Jika target 22:00 dan rekap malam akhir lebih tinggi/sama, gunakan nilai tertinggi
       if (targetMalamJam === '22:00' && malamRekap && num(malamRekap.total_pengunjung) >= snapM.total) {
-        return fromSnapshot({ ...malamRekap, jam: targetMalamJam });
+        baseMalam = fromSnapshot({ ...malamRekap, jam: targetMalamJam });
+      } else {
+        baseMalam = { ...snapM, jamData: targetMalamJam };
       }
-      return { ...snapM, jamData: targetMalamJam };
+    } else if (malamRekap) {
+      baseMalam = fromSnapshot({ ...malamRekap, jam: targetMalamJam });
     }
-    if (malamRekap) {
-      return fromSnapshot({ ...malamRekap, jam: targetMalamJam });
-    }
-    return null;
+    return baseMalam ? applyAdjToWaMetrics(baseMalam, adjustments, record.date, 'malam', targetMalamJam) : null;
   }
 
   const candidates = siangHist.filter(h => String(h.jam) <= cut);
-  if (candidates.length > 0) return fromSnapshot(candidates[candidates.length - 1]);
+  if (candidates.length > 0) {
+    return applyAdjToWaMetrics(fromSnapshot(candidates[candidates.length - 1]), adjustments, record.date, 'siang', cut);
+  }
 
   if (siangRekap && String(siangRekap.jam_str || '').slice(0, 5) <= cut) {
-    return fromSnapshot({ ...siangRekap, jam: String(siangRekap.jam_str || '').slice(0, 5) });
+    return applyAdjToWaMetrics(fromSnapshot({ ...siangRekap, jam: String(siangRekap.jam_str || '').slice(0, 5) }), adjustments, record.date, 'siang', cut);
   }
   if (candidates.length === 0 && malamHist.length > 0 && cut >= '16:30') {
-    return fromSnapshot(malamHist[malamHist.length - 1]);
+    return applyAdjToWaMetrics(fromSnapshot(malamHist[malamHist.length - 1]), adjustments, record.date, 'malam', cut);
   }
   return null;
 };
@@ -244,12 +303,13 @@ const drawLabel = (ctx: CanvasRenderingContext2D, text: string, cx: number, y: n
   ctx.fillText(text, cx, y);
 };
 
-export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
+export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [selectedDate, setSelectedDate] = useState<string>(data[0]?.date || '');
   const [slot, setSlot] = useState<Slot>('12:00');
+  const [showAdjustModal, setShowAdjustModal] = useState<boolean>(false);
   const [uploaded, setUploaded] = useState<Photo[]>([]);
   const [reptiliaPhotos, setReptiliaPhotos] = useState<Photo[]>([]);
   const [galleryTab, setGalleryTab] = useState<'all' | 'reptilia' | 'mamalia'>('all');
@@ -565,7 +625,17 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
   }, []);
 
   const record = useMemo(() => data.find(r => r.date === selectedDate), [data, selectedDate]);
-  const metrics = useMemo(() => getMetrics(record, slot), [record, slot]);
+  const metrics = useMemo(() => getMetrics(record, slot, adjustments), [record, slot, adjustments]);
+  const slotAdjustments = useMemo(() => {
+    if (!selectedDate) return [];
+    if (slot === 'malam') {
+      return filterMatchingAdjustments(adjustments, selectedDate, 'malam', getMalamTargetJam(selectedDate));
+    }
+    if (slot === 'terkini') {
+      return adjustments.filter(a => a.date === selectedDate);
+    }
+    return filterMatchingAdjustments(adjustments, selectedDate, 'siang', SLOT_CFG[slot].cut);
+  }, [adjustments, selectedDate, slot]);
 
   const titleLine = useMemo(() => {
     if (!selectedDate) return '';
@@ -1110,6 +1180,25 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
         </div>
 
         <div style={{ marginLeft: 'auto', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            className="btn"
+            onClick={() => setShowAdjustModal(true)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: slotAdjustments.length > 0 ? 'rgba(16, 185, 129, 0.16)' : 'rgba(99, 102, 241, 0.16)',
+              border: slotAdjustments.length > 0 ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(99, 102, 241, 0.4)',
+              color: slotAdjustments.length > 0 ? '#6ee7b7' : '#c7d2fe',
+            }}
+          >
+            <Pencil size={15} /> Koreksi Data
+            {slotAdjustments.length > 0 && (
+              <span style={{ background: '#10b981', color: '#052e16', borderRadius: '999px', padding: '0 6px', fontSize: '0.72rem', fontWeight: 800 }}>
+                {slotAdjustments.length}
+              </span>
+            )}
+          </button>
           <button className="btn" onClick={copyImage} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Copy size={15} /> Salin Gambar
           </button>
@@ -1118,6 +1207,35 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
           </button>
         </div>
       </div>
+
+      {slotAdjustments.length > 0 && (
+        <div
+          className="glass-panel"
+          style={{
+            borderLeft: '4px solid #10b981',
+            background: 'rgba(16, 185, 129, 0.08)',
+            padding: '10px 16px',
+            fontSize: '0.84rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '8px',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+            <strong style={{ color: '#34d399' }}>✏️ Koreksi Aktif Diterapkan di Gambar Laporan:</strong>
+            {slotAdjustments.map(adj => (
+              <span key={adj.id} style={{ background: 'rgba(0,0,0,0.28)', padding: '2px 8px', borderRadius: '6px', fontSize: '0.78rem', color: '#e2e8f0' }}>
+                {formatAdjustmentSummary(adj)} ({adj.note})
+              </span>
+            ))}
+          </div>
+          <button className="btn btn-sm" onClick={() => setShowAdjustModal(true)} style={{ fontSize: '0.76rem' }}>
+            Ubah / Batalkan
+          </button>
+        </div>
+      )}
 
       {!metrics && (
         <div className="glass-panel" style={{ borderLeft: '4px solid #f59e0b', color: '#fcd34d' }}>
@@ -1320,6 +1438,15 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data }) => {
           ))}
         </div>
       </div>
+
+      <DataAdjustmentModal
+        isOpen={showAdjustModal}
+        onClose={() => setShowAdjustModal(false)}
+        records={data}
+        adjustments={adjustments}
+        initialDate={selectedDate || data[0]?.date || ''}
+        initialShift={slot === 'malam' ? 'malam' : 'siang'}
+      />
     </div>
   );
 };

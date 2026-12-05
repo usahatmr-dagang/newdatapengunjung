@@ -1142,6 +1142,62 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                 else:
                     metrics_source = chosen_snap
 
+    # Salin metrics_source agar data mentah/asli di existing tidak pernah termodifikasi
+    metrics_source = dict(metrics_source or {})
+
+    # Terapkan koreksi/edit data aktif dari Firestore (report_settings/adj_*) khusus untuk tampilan laporan
+    if db_client:
+        try:
+            adj_shift = "malam" if is_malam_report else "siang"
+            adj_cutoff = display_jam if is_malam_report else ("10:00" if slot_id == "10:00" else ("12:00" if slot_id == "12:00" else "16:45"))
+            deltas = {
+                "dewasa": 0, "anak": 0, "sepeda": 0, "motor": 0,
+                "mobil": 0, "bus": 0, "tsa": 0, "pps": 0
+            }
+            applied_adj_count = 0
+            for adj_doc in db_client.collection("report_settings").stream():
+                if not str(adj_doc.id).startswith("adj_"):
+                    continue
+                adj = adj_doc.to_dict() or {}
+                if adj.get("date") != target_date_str or adj.get("shift") != adj_shift:
+                    continue
+                eff_from = str(adj.get("effectiveFrom") or "00:00")
+                if eff_from > "00:00" and eff_from > adj_cutoff:
+                    continue
+                qty = int(adj.get("quantity") or 0)
+                if qty == 0:
+                    continue
+                mode = adj.get("mode")
+                if mode == "transfer":
+                    from_cat = adj.get("fromCategory")
+                    to_cat = adj.get("toCategory")
+                    if from_cat in deltas:
+                        deltas[from_cat] -= abs(qty)
+                    if to_cat in deltas:
+                        deltas[to_cat] += abs(qty)
+                    applied_adj_count += 1
+                elif mode == "manual":
+                    cat = adj.get("category")
+                    if cat in deltas:
+                        deltas[cat] += qty
+                        applied_adj_count += 1
+
+            if applied_adj_count > 0:
+                base_dewasa = int(metrics_source.get("dewasa", 0) or 0)
+                base_anak = int(metrics_source.get("anak", 0) or 0)
+                base_total = int(metrics_source.get("total_pengunjung", 0) or 0)
+                new_dewasa = max(0, base_dewasa + deltas["dewasa"])
+                new_anak = max(0, base_anak + deltas["anak"])
+                diff_people = (new_dewasa - base_dewasa) + (new_anak - base_anak)
+                metrics_source["dewasa"] = new_dewasa
+                metrics_source["anak"] = new_anak
+                metrics_source["total_pengunjung"] = max(0, base_total + diff_people)
+                for k in ("sepeda", "motor", "mobil", "bus", "tsa", "pps"):
+                    metrics_source[k] = max(0, int(metrics_source.get(k, 0) or 0) + deltas[k])
+                print(f"✏️ [EMAIL REPORT] {applied_adj_count} koreksi data aktif diterapkan pada laporan {adj_shift} ({target_date_str}).")
+        except Exception as e_adj:
+            print(f"⚠️ [EMAIL REPORT] Gagal membaca koreksi data dari Firestore: {e_adj}")
+
     print(f"\n📧 [EMAIL REPORT] Menyiapkan laporan infografis untuk slot data {slot_id} (Tampil di laporan: pukul {display_jam} WIB)...")
 
     # 1. Ambil pengaturan foto satwa pilihan, posisi kanan, & penerima dari Firestore

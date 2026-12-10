@@ -1,64 +1,64 @@
 {
   "date": "2026-12-10",
   "siang": {
-    "last_run": "2026-12-10T11:32:34.915147",
+    "last_run": "2026-12-10T11:47:28.755372",
     "rekap": {
-      "total_pengunjung": 5236,
-      "motor": 503,
-      "mobil": 285,
-      "bus": 29,
+      "total_pengunjung": 5330,
+      "motor": 521,
+      "mobil": 295,
+      "bus": 37,
       "sepeda": 24,
-      "pps": 757,
-      "tsa": 751,
-      "update_str": "Kamis, 10 Desember 2026 pukul 11:30 WIB",
+      "pps": 769,
+      "tsa": 757,
+      "update_str": "Kamis, 10 Desember 2026 pukul 11:45 WIB",
       "tanggal_str": "Kamis, Desember 10, 2026",
-      "jam_str": "11:30:00",
-      "anak": 1691,
-      "dewasa": 3545,
-      "bus_gol_1": 23,
+      "jam_str": "11:45:00",
+      "anak": 1704,
+      "dewasa": 3626,
+      "bus_gol_1": 31,
       "bus_gol_2": 6
     },
     "rekap_3a": {
-      "total_pengunjung": 2149,
-      "motor": 125,
-      "mobil": 37,
+      "total_pengunjung": 2214,
+      "motor": 131,
+      "mobil": 38,
       "bus": 2,
       "sepeda": 12,
-      "pps": 243,
-      "tsa": 226,
-      "update_str": "Kamis, 10 Desember 2026 pukul 11:30 WIB",
+      "pps": 245,
+      "tsa": 232,
+      "update_str": "Kamis, 10 Desember 2026 pukul 11:45 WIB",
       "tanggal_str": "Kamis, Desember 10, 2026",
-      "jam_str": "11:30:00",
-      "anak": 308,
-      "dewasa": 1841,
+      "jam_str": "11:45:00",
+      "anak": 311,
+      "dewasa": 1903,
       "bus_gol_1": 1,
       "bus_gol_2": 1
     },
     "rekap_iwm": {
-      "total_pengunjung": 3087,
-      "motor": 378,
-      "mobil": 248,
-      "bus": 27,
+      "total_pengunjung": 3116,
+      "motor": 390,
+      "mobil": 257,
+      "bus": 35,
       "sepeda": 12,
-      "pps": 514,
+      "pps": 524,
       "tsa": 525,
-      "update_str": "Kamis, 10 Desember 2026 pukul 11:30 WIB",
+      "update_str": "Kamis, 10 Desember 2026 pukul 11:45 WIB",
       "tanggal_str": "Kamis, Desember 10, 2026",
-      "jam_str": "11:30:00",
-      "anak": 1383,
-      "dewasa": 1704,
-      "bus_gol_1": 22,
+      "jam_str": "11:45:00",
+      "anak": 1393,
+      "dewasa": 1723,
+      "bus_gol_1": 30,
       "bus_gol_2": 5
     },
     "stsu": {
       "GATE": {
         "1": {
-          "qty": 984,
-          "nominal": 3936000
+          "qty": 1011,
+          "nominal": 4044000
         },
         "2": {
-          "qty": 164,
-          "nominal": 492000
+          "qty": 167,
+          "nominal": 501000
         },
         "3": {
           "qty": 0,
@@ -81,8 +81,8 @@
           "nominal": 0
         },
         "8": {
-          "qty": 69,
-          "nominal": 172500
+          "qty": 73,
+          "nominal": 182500
         },
         "9": {
           "qty": 15,
@@ -139,8 +139,8 @@
       },
       "TVM": {
         "1": {
-          "qty": 324,
-          "nominal": 1296000
+          "qty": 344,
+          "nominal": 1376000
         },
         "2": {
           "qty": 56,
@@ -171,8 +171,8 @@
           "nominal": 67500
         },
         "9": {
-          "qty": 29,
-          "nominal": 174000
+          "qty": 31,
+          "nominal": 186000
         },
         "10": {
           "qty": 7,
@@ -215,8 +215,8 @@
           "nominal": 18000
         },
         "20": {
-          "qty": 7,
-          "nominal": 21000
+          "qty": 8,
+          "nominal": 24000
         },
         "21": {
           "qty": 9,
@@ -225,8 +225,8 @@
       },
       "MERCHANT_PAGE": {
         "1": {
-          "qty": 533,
-          "nominal": 2132000
+          "qty": 548,
+          "nominal": 2192000
         },
         "2": {
           "qty": 88,
@@ -253,8 +253,8 @@
           "nominal": 0
         },
         "8": {
-          "qty": 130,
-          "nominal": 325000
+          "qty": 132,
+          "nominal": 330000
         },
         "9": {
           "qty": 161,
@@ -297,12 +297,12 @@
           "nominal": 12500
         },
         "19": {
-          "qty": 34,
-          "nominal": 204000
+          "qty": 35,
+          "nominal": 210000
         },
         "20": {
-          "qty": 118,
-          "nominal": 354000
+          "qty": 123,
+          "nominal": 369000
         },
         "21": {
           "qty": 3,
@@ -400,22 +400,22 @@
       {
         "item": "Taman Margasatwa Ragunan",
         "kategori": "Tiket Dewasa",
-        "qty": 1841,
-        "total": 7364000,
+        "qty": 1903,
+        "total": 7612000,
         "lokasi": "MPOS, Pintu Barat - Gate Dewasa, Pintu Barat - TVM, Pintu Utara - Gate Dewasa, Pintu Utara - TVM"
       },
       {
         "item": "Taman Margasatwa Ragunan",
         "kategori": "Tiket Anak (Usia 3-12 tahun)",
-        "qty": 308,
-        "total": 924000,
+        "qty": 311,
+        "total": 933000,
         "lokasi": "MPOS, Pintu Barat - Gate Anak, Pintu Barat - TVM, Pintu Utara - Gate Anak, Pintu Utara - TVM"
       },
       {
         "item": "Taman Margasatwa Ragunan",
         "kategori": "Pusat Primata Schmutzer (Dewasa) - Weekday",
-        "qty": 205,
-        "total": 1230000,
+        "qty": 207,
+        "total": 1242000,
         "lokasi": "MPOS, Pusat Primata Schmutzer"
       },
       {
@@ -428,29 +428,29 @@
       {
         "item": "Taman Margasatwa Ragunan",
         "kategori": "Taman Satwa Anak (Dewasa)",
-        "qty": 142,
-        "total": 355000,
+        "qty": 144,
+        "total": 360000,
         "lokasi": "MPOS, Taman Satwa Anak"
       },
       {
         "item": "Taman Margasatwa Ragunan",
         "kategori": "Taman Satwa Anak (Anak Usia 3-12 tahun)",
-        "qty": 84,
-        "total": 210000,
+        "qty": 88,
+        "total": 220000,
         "lokasi": "MPOS, Taman Satwa Anak"
       },
       {
         "item": "Taman Margasatwa Ragunan",
         "kategori": "Kendaraan Gol III (mobil sedan, mini bus/sejenis, pick up kecil)",
-        "qty": 37,
-        "total": 222000,
+        "qty": 38,
+        "total": 228000,
         "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
       },
       {
         "item": "Taman Margasatwa Ragunan",
         "kategori": "Sepeda Motor dan kendaraan Roda Tiga",
-        "qty": 125,
-        "total": 375000,
+        "qty": 131,
+        "total": 393000,
         "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
       },
       {
@@ -480,15 +480,15 @@
         {
           "item": "Taman Margasatwa Ragunan",
           "kategori": "Tiket Dewasa",
-          "qty": 984,
-          "total": 3936000,
+          "qty": 1011,
+          "total": 4044000,
           "lokasi": "MPOS, Pintu Barat - Gate Dewasa, Pintu Barat - TVM, Pintu Utara - Gate Dewasa, Pintu Utara - TVM"
         },
         {
           "item": "Taman Margasatwa Ragunan",
           "kategori": "Tiket Anak (Usia 3-12 tahun)",
-          "qty": 164,
-          "total": 492000,
+          "qty": 167,
+          "total": 501000,
           "lokasi": "MPOS, Pintu Barat - Gate Anak, Pintu Barat - TVM, Pintu Utara - Gate Anak, Pintu Utara - TVM"
         },
         {
@@ -515,8 +515,8 @@
         {
           "item": "Taman Margasatwa Ragunan",
           "kategori": "Taman Satwa Anak (Anak Usia 3-12 tahun)",
-          "qty": 65,
-          "total": 162500,
+          "qty": 69,
+          "total": 172500,
           "lokasi": "MPOS, Taman Satwa Anak"
         }
       ],
@@ -524,8 +524,8 @@
         {
           "item": "Taman Margasatwa Ragunan",
           "kategori": "Tiket Dewasa",
-          "qty": 324,
-          "total": 1296000,
+          "qty": 344,
+          "total": 1376000,
           "lokasi": "MPOS, Pintu Barat - Gate Dewasa, Pintu Barat - TVM, Pintu Utara - Gate Dewasa, Pintu Utara - TVM"
         },
         {
@@ -538,8 +538,8 @@
         {
           "item": "Taman Margasatwa Ragunan",
           "kategori": "Pusat Primata Schmutzer (Dewasa) - Weekday",
-          "qty": 29,
-          "total": 174000,
+          "qty": 31,
+          "total": 186000,
           "lokasi": "MPOS, Pusat Primata Schmutzer"
         },
         {
@@ -573,8 +573,8 @@
         {
           "item": "Taman Margasatwa Ragunan",
           "kategori": "Sepeda Motor dan kendaraan Roda Tiga",
-          "qty": 7,
-          "total": 21000,
+          "qty": 8,
+          "total": 24000,
           "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
         },
         {
@@ -589,8 +589,8 @@
         {
           "item": "Taman Margasatwa Ragunan",
           "kategori": "Tiket Dewasa",
-          "qty": 533,
-          "total": 2132000,
+          "qty": 548,
+          "total": 2192000,
           "lokasi": "MPOS, Pintu Barat - Gate Dewasa, Pintu Barat - TVM, Pintu Utara - Gate Dewasa, Pintu Utara - TVM"
         },
         {
@@ -617,8 +617,8 @@
         {
           "item": "Taman Margasatwa Ragunan",
           "kategori": "Taman Satwa Anak (Dewasa)",
-          "qty": 115,
-          "total": 287500,
+          "qty": 117,
+          "total": 292500,
           "lokasi": "MPOS, Taman Satwa Anak"
         },
         {
@@ -645,15 +645,15 @@
         {
           "item": "Taman Margasatwa Ragunan",
           "kategori": "Kendaraan Gol III (mobil sedan, mini bus/sejenis, pick up kecil)",
-          "qty": 34,
-          "total": 204000,
+          "qty": 35,
+          "total": 210000,
           "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
         },
         {
           "item": "Taman Margasatwa Ragunan",
           "kategori": "Sepeda Motor dan kendaraan Roda Tiga",
-          "qty": 118,
-          "total": 354000,
+          "qty": 123,
+          "total": 369000,
           "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
         },
         {
@@ -713,14 +713,14 @@
       },
       {
         "lokasi": "Pintu Barat",
-        "karcis_anak": 283,
-        "karcis_dewasa": 266,
+        "karcis_anak": 286,
+        "karcis_dewasa": 270,
         "parkir_gol_1": 0,
         "parkir_gol_2": 0,
         "parkir_gol_3": 0,
         "parkir_motor": 0,
         "parkir_sepeda": 2,
-        "total": 551
+        "total": 558
       },
       {
         "lokasi": "Pintu Barat Kendaraan",
@@ -728,10 +728,10 @@
         "karcis_dewasa": 23,
         "parkir_gol_1": 0,
         "parkir_gol_2": 0,
-        "parkir_gol_3": 68,
-        "parkir_motor": 116,
+        "parkir_gol_3": 69,
+        "parkir_motor": 117,
         "parkir_sepeda": 0,
-        "total": 208
+        "total": 210
       },
       {
         "lokasi": "Pintu MIAMI",
@@ -779,25 +779,25 @@
       },
       {
         "lokasi": "Pintu Utara 2",
-        "karcis_anak": 416,
-        "karcis_dewasa": 540,
-        "parkir_gol_1": 20,
+        "karcis_anak": 422,
+        "karcis_dewasa": 552,
+        "parkir_gol_1": 28,
         "parkir_gol_2": 5,
-        "parkir_gol_3": 178,
-        "parkir_motor": 262,
+        "parkir_gol_3": 186,
+        "parkir_motor": 273,
         "parkir_sepeda": 2,
-        "total": 1423
+        "total": 1468
       },
       {
         "lokasi": "Pintu Utara 3",
-        "karcis_anak": 683,
-        "karcis_dewasa": 875,
+        "karcis_anak": 684,
+        "karcis_dewasa": 878,
         "parkir_gol_1": 2,
         "parkir_gol_2": 0,
         "parkir_gol_3": 2,
         "parkir_motor": 0,
         "parkir_sepeda": 8,
-        "total": 1570
+        "total": 1574
       },
       {
         "lokasi": "Pintu Utara Motor",
@@ -812,14 +812,14 @@
       },
       {
         "lokasi": "Pusat Primata",
-        "karcis_anak": 218,
-        "karcis_dewasa": 296,
+        "karcis_anak": 220,
+        "karcis_dewasa": 304,
         "parkir_gol_1": 0,
         "parkir_gol_2": 0,
         "parkir_gol_3": 0,
         "parkir_motor": 0,
         "parkir_sepeda": 0,
-        "total": 514
+        "total": 524
       },
       {
         "lokasi": "Unta Tunggang",
@@ -8057,6 +8057,409 @@
             "parkir_motor": 0,
             "parkir_sepeda": 0,
             "total": 514
+          },
+          {
+            "lokasi": "Unta Tunggang",
+            "karcis_anak": 0,
+            "karcis_dewasa": 0,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 0,
+            "parkir_motor": 0,
+            "parkir_sepeda": 0,
+            "total": 0
+          }
+        ]
+      },
+      {
+        "timestamp": "2026-12-10T11:45:00",
+        "jam": "11:45",
+        "total_pengunjung": 5330,
+        "anak": 1704,
+        "dewasa": 3626,
+        "pps": 769,
+        "tsa": 757,
+        "motor": 521,
+        "mobil": 295,
+        "bus": 37,
+        "sepeda": 24,
+        "rekap_3a": {
+          "total_pengunjung": 2214,
+          "motor": 131,
+          "mobil": 38,
+          "bus": 2,
+          "sepeda": 12,
+          "pps": 245,
+          "tsa": 232,
+          "update_str": "Kamis, 10 Desember 2026 pukul 11:45 WIB",
+          "tanggal_str": "Kamis, Desember 10, 2026",
+          "jam_str": "11:45:00",
+          "anak": 311,
+          "dewasa": 1903,
+          "bus_gol_1": 1,
+          "bus_gol_2": 1
+        },
+        "rekap_iwm": {
+          "total_pengunjung": 3116,
+          "motor": 390,
+          "mobil": 257,
+          "bus": 35,
+          "sepeda": 12,
+          "pps": 524,
+          "tsa": 525,
+          "update_str": "Kamis, 10 Desember 2026 pukul 11:45 WIB",
+          "tanggal_str": "Kamis, Desember 10, 2026",
+          "jam_str": "11:45:00",
+          "anak": 1393,
+          "dewasa": 1723,
+          "bus_gol_1": 30,
+          "bus_gol_2": 5
+        },
+        "tickets_3a_by_channel_visit": {
+          "GATE": [
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Tiket Dewasa",
+              "qty": 1011,
+              "total": 4044000,
+              "lokasi": "MPOS, Pintu Barat - Gate Dewasa, Pintu Barat - TVM, Pintu Utara - Gate Dewasa, Pintu Utara - TVM"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Tiket Anak (Usia 3-12 tahun)",
+              "qty": 167,
+              "total": 501000,
+              "lokasi": "MPOS, Pintu Barat - Gate Anak, Pintu Barat - TVM, Pintu Utara - Gate Anak, Pintu Utara - TVM"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Pusat Primata Schmutzer (Dewasa) - Weekday",
+              "qty": 15,
+              "total": 90000,
+              "lokasi": "MPOS, Pusat Primata Schmutzer"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Pusat Primata Schmutzer (Anak Usia 3-12 tahun) - Weekday",
+              "qty": 6,
+              "total": 36000,
+              "lokasi": "MPOS, Pusat Primata Schmutzer"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Taman Satwa Anak (Dewasa)",
+              "qty": 4,
+              "total": 10000,
+              "lokasi": "MPOS, Taman Satwa Anak"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Taman Satwa Anak (Anak Usia 3-12 tahun)",
+              "qty": 69,
+              "total": 172500,
+              "lokasi": "MPOS, Taman Satwa Anak"
+            }
+          ],
+          "TVM": [
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Tiket Dewasa",
+              "qty": 344,
+              "total": 1376000,
+              "lokasi": "MPOS, Pintu Barat - Gate Dewasa, Pintu Barat - TVM, Pintu Utara - Gate Dewasa, Pintu Utara - TVM"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Tiket Anak (Usia 3-12 tahun)",
+              "qty": 56,
+              "total": 168000,
+              "lokasi": "MPOS, Pintu Barat - Gate Anak, Pintu Barat - TVM, Pintu Utara - Gate Anak, Pintu Utara - TVM"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Pusat Primata Schmutzer (Dewasa) - Weekday",
+              "qty": 31,
+              "total": 186000,
+              "lokasi": "MPOS, Pusat Primata Schmutzer"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Pusat Primata Schmutzer (Anak Usia 3-12 tahun) - Weekday",
+              "qty": 7,
+              "total": 42000,
+              "lokasi": "MPOS, Pusat Primata Schmutzer"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Taman Satwa Anak (Dewasa)",
+              "qty": 23,
+              "total": 57500,
+              "lokasi": "MPOS, Taman Satwa Anak"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Taman Satwa Anak (Anak Usia 3-12 tahun)",
+              "qty": 4,
+              "total": 10000,
+              "lokasi": "MPOS, Taman Satwa Anak"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Kendaraan Gol III (mobil sedan, mini bus/sejenis, pick up kecil)",
+              "qty": 3,
+              "total": 18000,
+              "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Sepeda Motor dan kendaraan Roda Tiga",
+              "qty": 8,
+              "total": 24000,
+              "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Sepeda",
+              "qty": 9,
+              "total": 9000,
+              "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
+            }
+          ],
+          "MERCHANT_PAGE": [
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Tiket Dewasa",
+              "qty": 548,
+              "total": 2192000,
+              "lokasi": "MPOS, Pintu Barat - Gate Dewasa, Pintu Barat - TVM, Pintu Utara - Gate Dewasa, Pintu Utara - TVM"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Tiket Anak (Usia 3-12 tahun)",
+              "qty": 88,
+              "total": 264000,
+              "lokasi": "MPOS, Pintu Barat - Gate Anak, Pintu Barat - TVM, Pintu Utara - Gate Anak, Pintu Utara - TVM"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Pusat Primata Schmutzer (Dewasa) - Weekday",
+              "qty": 161,
+              "total": 966000,
+              "lokasi": "MPOS, Pusat Primata Schmutzer"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Pusat Primata Schmutzer (Anak Usia 3-12 tahun) - Weekday",
+              "qty": 25,
+              "total": 150000,
+              "lokasi": "MPOS, Pusat Primata Schmutzer"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Taman Satwa Anak (Dewasa)",
+              "qty": 117,
+              "total": 292500,
+              "lokasi": "MPOS, Taman Satwa Anak"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Taman Satwa Anak (Anak Usia 3-12 tahun)",
+              "qty": 15,
+              "total": 37500,
+              "lokasi": "MPOS, Taman Satwa Anak"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Kendaraan Gol I (bus besar, truck besar, mobil box besar)",
+              "qty": 1,
+              "total": 15000,
+              "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Kendaraan Gol II (bus kecil, truck kecil, mobil box kecil, pick up besar)",
+              "qty": 1,
+              "total": 12500,
+              "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Kendaraan Gol III (mobil sedan, mini bus/sejenis, pick up kecil)",
+              "qty": 35,
+              "total": 210000,
+              "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Sepeda Motor dan kendaraan Roda Tiga",
+              "qty": 123,
+              "total": 369000,
+              "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
+            },
+            {
+              "item": "Taman Margasatwa Ragunan",
+              "kategori": "Sepeda",
+              "qty": 3,
+              "total": 3000,
+              "lokasi": "Kawasan Parkir, MPOS, Pintu Barat - TVM, Pintu Utara - TVM"
+            }
+          ],
+          "MPOS": []
+        },
+        "iwm": [
+          {
+            "lokasi": "Children Zoo",
+            "karcis_anak": 178,
+            "karcis_dewasa": 347,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 0,
+            "parkir_motor": 0,
+            "parkir_sepeda": 0,
+            "total": 525
+          },
+          {
+            "lokasi": "Gajah Tunggang",
+            "karcis_anak": 0,
+            "karcis_dewasa": 0,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 0,
+            "parkir_motor": 0,
+            "parkir_sepeda": 0,
+            "total": 0
+          },
+          {
+            "lokasi": "Kantor Pengelola",
+            "karcis_anak": 0,
+            "karcis_dewasa": 0,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 0,
+            "parkir_motor": 0,
+            "parkir_sepeda": 0,
+            "total": 0
+          },
+          {
+            "lokasi": "Kuda Tunggang",
+            "karcis_anak": 0,
+            "karcis_dewasa": 0,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 0,
+            "parkir_motor": 0,
+            "parkir_sepeda": 0,
+            "total": 0
+          },
+          {
+            "lokasi": "Pintu Barat",
+            "karcis_anak": 286,
+            "karcis_dewasa": 270,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 0,
+            "parkir_motor": 0,
+            "parkir_sepeda": 2,
+            "total": 558
+          },
+          {
+            "lokasi": "Pintu Barat Kendaraan",
+            "karcis_anak": 1,
+            "karcis_dewasa": 23,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 69,
+            "parkir_motor": 117,
+            "parkir_sepeda": 0,
+            "total": 210
+          },
+          {
+            "lokasi": "Pintu MIAMI",
+            "karcis_anak": 0,
+            "karcis_dewasa": 0,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 0,
+            "parkir_motor": 0,
+            "parkir_sepeda": 0,
+            "total": 0
+          },
+          {
+            "lokasi": "Pintu Selatan",
+            "karcis_anak": 0,
+            "karcis_dewasa": 0,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 0,
+            "parkir_motor": 0,
+            "parkir_sepeda": 0,
+            "total": 0
+          },
+          {
+            "lokasi": "Pintu Timur",
+            "karcis_anak": 0,
+            "karcis_dewasa": 0,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 0,
+            "parkir_motor": 0,
+            "parkir_sepeda": 0,
+            "total": 0
+          },
+          {
+            "lokasi": "Pintu Utara 1",
+            "karcis_anak": 0,
+            "karcis_dewasa": 0,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 0,
+            "parkir_motor": 0,
+            "parkir_sepeda": 0,
+            "total": 0
+          },
+          {
+            "lokasi": "Pintu Utara 2",
+            "karcis_anak": 422,
+            "karcis_dewasa": 552,
+            "parkir_gol_1": 28,
+            "parkir_gol_2": 5,
+            "parkir_gol_3": 186,
+            "parkir_motor": 273,
+            "parkir_sepeda": 2,
+            "total": 1468
+          },
+          {
+            "lokasi": "Pintu Utara 3",
+            "karcis_anak": 684,
+            "karcis_dewasa": 878,
+            "parkir_gol_1": 2,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 2,
+            "parkir_motor": 0,
+            "parkir_sepeda": 8,
+            "total": 1574
+          },
+          {
+            "lokasi": "Pintu Utara Motor",
+            "karcis_anak": 0,
+            "karcis_dewasa": 0,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 0,
+            "parkir_motor": 0,
+            "parkir_sepeda": 0,
+            "total": 0
+          },
+          {
+            "lokasi": "Pusat Primata",
+            "karcis_anak": 220,
+            "karcis_dewasa": 304,
+            "parkir_gol_1": 0,
+            "parkir_gol_2": 0,
+            "parkir_gol_3": 0,
+            "parkir_motor": 0,
+            "parkir_sepeda": 0,
+            "total": 524
           },
           {
             "lokasi": "Unta Tunggang",

@@ -1200,33 +1200,46 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
 
     print(f"\n📧 [EMAIL REPORT] Menyiapkan laporan infografis untuk slot data {slot_id} (Tampil di laporan: pukul {display_jam} WIB)...")
 
-    # 1. Ambil pengaturan foto satwa pilihan, posisi kanan, & penerima dari Firestore
+    # 1. Ambil pengaturan foto satwa pilihan (siang & nokturnal malam), tema, posisi kanan, & penerima dari Firestore
     photo_data_url = ""
     photo_offset_x = 0
     photo_offset_y = 0
     photo_zoom = 1.0
     photo_fit_mode = "contain_right"
+    report_theme = "auto"
     recipients = list(DEFAULT_EMAIL_RECIPIENTS)
+
+    def _resolve_photo_src(src_str):
+        if not src_str:
+            return ""
+        if src_str.startswith("data:image/"):
+            return src_str
+        if src_str.startswith("http://") or src_str.startswith("https://"):
+            try:
+                req_img = urllib.request.Request(src_str, headers={"User-Agent": "TMR-Scraper/2.0"})
+                with urllib.request.urlopen(req_img, timeout=10) as r_img:
+                    b64_img = base64.b64encode(r_img.read()).decode("ascii")
+                    return f"data:image/jpeg;base64,{b64_img}"
+            except Exception:
+                return ""
+        if src_str.startswith("/"):
+            local_p = os.path.join("public", *src_str.lstrip("/").split("/"))
+            mime = "image/png" if local_p.endswith(".png") else "image/jpeg"
+            return file_to_data_url(local_p, mime)
+        return ""
+
     if db_client:
         try:
             doc_snap = db_client.collection("report_settings").document("config").get()
             if doc_snap.exists:
                 cfg = doc_snap.to_dict() or {}
-                src = cfg.get("selected_photo_src", "")
-                if src.startswith("data:image/"):
-                    photo_data_url = src
-                elif src.startswith("http://") or src.startswith("https://"):
-                    try:
-                        req_img = urllib.request.Request(src, headers={"User-Agent": "TMR-Scraper/2.0"})
-                        with urllib.request.urlopen(req_img, timeout=10) as r_img:
-                            b64_img = base64.b64encode(r_img.read()).decode("ascii")
-                            photo_data_url = f"data:image/jpeg;base64,{b64_img}"
-                    except Exception:
-                        pass
-                elif src.startswith("/"):
-                    local_p = os.path.join("public", src.lstrip("/"))
-                    mime = "image/png" if local_p.endswith(".png") else "image/jpeg"
-                    photo_data_url = file_to_data_url(local_p, mime)
+                report_theme = cfg.get("report_theme") or "auto"
+                if is_malam_report:
+                    src = cfg.get("selected_night_photo_src", "")
+                    photo_data_url = _resolve_photo_src(src)
+                else:
+                    src = cfg.get("selected_photo_src", "")
+                    photo_data_url = _resolve_photo_src(src)
                 photo_offset_x = float(cfg.get("photo_offset_x", 0) or 0)
                 photo_offset_y = float(cfg.get("photo_offset_y", 0) or 0)
                 photo_zoom = float(cfg.get("photo_zoom", 1.0) or 1.0)
@@ -1240,8 +1253,18 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
             print(f"⚠️ [EMAIL REPORT] Gagal membaca report_settings dari Firestore: {e_cfg}")
 
     if not photo_data_url:
-        photo_data_url = file_to_data_url(os.path.join("public", "chimpanzee_sidebar.png"), "image/png") or \
-                         file_to_data_url(os.path.join("public", "harimau.jpg"), "image/jpeg")
+        if is_malam_report:
+            photo_data_url = (
+                file_to_data_url(os.path.join("public", "nokturnal", "macan-tutul-jawa.jpg"), "image/jpeg")
+                or file_to_data_url(os.path.join("public", "harimau.jpg"), "image/jpeg")
+            )
+        else:
+            photo_data_url = (
+                file_to_data_url(os.path.join("public", "chimpanzee_sidebar.png"), "image/png")
+                or file_to_data_url(os.path.join("public", "harimau.jpg"), "image/jpeg")
+            )
+
+    is_dark_theme = (report_theme == "dark") or (report_theme == "auto" and bool(is_malam_report))
 
     logo_dki_url = file_to_data_url(os.path.join("public", "logo-dki.png"), "image/png")
     logo_ragunan_url = (
@@ -1267,6 +1290,7 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
     render_payload = {
         "titleLine": title_line,
         "isMalam": bool(is_malam_report),
+        "isDarkTheme": bool(is_dark_theme),
         "headingText": "DATA PENGUNJUNG RAGUNAN MALAM" if is_malam_report else "DATA PENGUNJUNG",
         "dewasa": int(metrics_source.get("dewasa", 0)),
         "anak": int(metrics_source.get("anak", 0)),
@@ -1353,18 +1377,28 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                 ctx.fillText(emoji, cx, cy);
             };
 
-            const drawLabel = (text, cx, y) => {
+            const drawLabel = (text, cx, y, color = '#4a3a22') => {
                 ctx.font = '800 25px Arial, sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillStyle = '#4a3a22';
+                ctx.fillStyle = color;
                 ctx.fillText(text, cx, y);
             };
 
             Promise.all([loadImg(cfg.photoSrc), loadImg(cfg.logoDki), loadImg(cfg.logoRagunan)]).then(([bgImg, dkiImg, ragunanImg]) => {
                 try {
-                    ctx.fillStyle = '#efebde';
-                    ctx.fillRect(0, 0, W, H);
+                    const isDark = !!cfg.isDarkTheme;
+                    if (isDark) {
+                        const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+                        bgGrad.addColorStop(0, '#070d1d');
+                        bgGrad.addColorStop(0.5, '#0c1631');
+                        bgGrad.addColorStop(1, '#111f3f');
+                        ctx.fillStyle = bgGrad;
+                        ctx.fillRect(0, 0, W, H);
+                    } else {
+                        ctx.fillStyle = '#efebde';
+                        ctx.fillRect(0, 0, W, H);
+                    }
 
                     // Gambar satwa khusus di area sebelah kanan (x: 470..1000) agar tidak terpotong
                     if (bgImg && bgImg.width > 0 && bgImg.height > 0) {
@@ -1376,7 +1410,7 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                         const bgScale = Math.max(rightZoneW / bgImg.width, rightZoneH / bgImg.height) * 1.15;
                         const bgW = bgImg.width * bgScale;
                         const bgH = bgImg.height * bgScale;
-                        ctx.filter = 'blur(18px) brightness(0.92)';
+                        ctx.filter = isDark ? 'blur(18px) brightness(0.62)' : 'blur(18px) brightness(0.92)';
                         ctx.drawImage(bgImg, rightZoneX + (rightZoneW - bgW) / 2, (rightZoneH - bgH) / 2, bgW, bgH);
                         ctx.restore();
 
@@ -1406,12 +1440,43 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                     }
 
                     const grad = ctx.createLinearGradient(0, 0, W, 0);
-                    grad.addColorStop(0, 'rgba(239,235,222,1)');
-                    grad.addColorStop(0.45, 'rgba(239,235,222,0.98)');
-                    grad.addColorStop(0.51, 'rgba(239,235,222,0.72)');
-                    grad.addColorStop(0.57, 'rgba(239,235,222,0)');
+                    if (isDark) {
+                        grad.addColorStop(0, 'rgba(8,14,31,1)');
+                        grad.addColorStop(0.45, 'rgba(11,20,42,0.98)');
+                        grad.addColorStop(0.51, 'rgba(11,20,42,0.78)');
+                        grad.addColorStop(0.58, 'rgba(11,20,42,0)');
+                    } else {
+                        grad.addColorStop(0, 'rgba(239,235,222,1)');
+                        grad.addColorStop(0.45, 'rgba(239,235,222,0.98)');
+                        grad.addColorStop(0.51, 'rgba(239,235,222,0.72)');
+                        grad.addColorStop(0.57, 'rgba(239,235,222,0)');
+                    }
                     ctx.fillStyle = grad;
                     ctx.fillRect(0, 0, W, H);
+
+                    if (isDark) {
+                        ctx.save();
+                        const moonGlow = ctx.createRadialGradient(260, 75, 10, 260, 75, 290);
+                        moonGlow.addColorStop(0, 'rgba(56, 189, 248, 0.12)');
+                        moonGlow.addColorStop(0.55, 'rgba(250, 204, 21, 0.05)');
+                        moonGlow.addColorStop(1, 'rgba(8, 14, 31, 0)');
+                        ctx.fillStyle = moonGlow;
+                        ctx.fillRect(0, 0, 560, 360);
+
+                        const stars = [
+                            [24, 34, 1.4, 0.45], [154, 20, 1.2, 0.5], [312, 16, 1.5, 0.4], [430, 22, 1.1, 0.35],
+                            [515, 28, 1.6, 0.55], [22, 148, 1.2, 0.35], [168, 134, 1.3, 0.4], [295, 142, 1.1, 0.3],
+                            [488, 138, 1.4, 0.45], [34, 292, 1.3, 0.3], [492, 298, 1.2, 0.35], [28, 438, 1.1, 0.3],
+                            [462, 512, 1.4, 0.4], [388, 16, 1.0, 0.35], [218, 12, 1.3, 0.45],
+                        ];
+                        for (const [sx, sy, sr, sa] of stars) {
+                            ctx.beginPath();
+                            ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+                            ctx.fillStyle = `rgba(254, 243, 199, ${sa})`;
+                            ctx.fill();
+                        }
+                        ctx.restore();
+                    }
 
                     // Panji DKI
                     ctx.fillStyle = '#f5b400';
@@ -1419,7 +1484,7 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                     ctx.moveTo(42, 0); ctx.lineTo(138, 0); ctx.lineTo(138, 110); ctx.lineTo(90, 132); ctx.lineTo(42, 110);
                     ctx.closePath(); ctx.fill();
 
-                    ctx.fillStyle = '#1e293b';
+                    ctx.fillStyle = isDark ? '#0f172a' : '#1e293b';
                     ctx.beginPath();
                     ctx.moveTo(47, 0); ctx.lineTo(133, 0); ctx.lineTo(133, 105); ctx.lineTo(90, 125); ctx.lineTo(47, 105);
                     ctx.closePath(); ctx.fill();
@@ -1438,24 +1503,46 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                     let headingSize = isMalam ? 22 : 33;
                     ctx.font = `900 ${headingSize}px Arial, sans-serif`;
                     if (isMalam) {
-                        while (ctx.measureText(headingText).width > 382 && headingSize > 16) {
+                        while (ctx.measureText(headingText).width > (isDark ? 356 : 382) && headingSize > 15.5) {
                             headingSize -= 0.5;
                             ctx.font = `900 ${headingSize}px Arial, sans-serif`;
                         }
                     }
-                    ctx.lineWidth = isMalam ? 5.5 : 7;
-                    ctx.strokeStyle = '#ffffff';
-                    ctx.strokeText(headingText, 172, 56);
-                    ctx.fillStyle = '#3b8728';
-                    ctx.fillText(headingText, 172, 56);
+                    ctx.save();
+                    if (isDark) {
+                        ctx.shadowColor = 'rgba(74, 222, 128, 0.35)';
+                        ctx.shadowBlur = 10;
+                        ctx.lineWidth = isMalam ? 5 : 6;
+                        ctx.strokeStyle = '#071124';
+                        ctx.strokeText(headingText, 172, 56);
+                        ctx.fillStyle = '#4ade80';
+                        ctx.fillText(headingText, 172, 56);
+                        const titleW = ctx.measureText(headingText).width;
+                        ctx.shadowBlur = 0;
+                        drawEmoji('🌙', Math.min(542, 172 + titleW + 16), 47, 21);
+                    } else {
+                        ctx.lineWidth = isMalam ? 5.5 : 7;
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.strokeText(headingText, 172, 56);
+                        ctx.fillStyle = '#3b8728';
+                        ctx.fillText(headingText, 172, 56);
+                    }
+                    ctx.restore();
 
                     // Badge tanggal
                     roundRect(172, 72, 376, 40, 8);
-                    ctx.fillStyle = '#f7931e';
+                    if (isDark) {
+                        const badgeGrad = ctx.createLinearGradient(172, 72, 548, 112);
+                        badgeGrad.addColorStop(0, '#d97706');
+                        badgeGrad.addColorStop(1, '#f59e0b');
+                        ctx.fillStyle = badgeGrad;
+                    } else {
+                        ctx.fillStyle = '#f7931e';
+                    }
                     ctx.fill();
                     ctx.setLineDash([6, 4]);
                     ctx.lineWidth = 2.2;
-                    ctx.strokeStyle = '#4a3520';
+                    ctx.strokeStyle = isDark ? '#fde68a' : '#4a3520';
                     ctx.stroke();
                     ctx.setLineDash([]);
                     ctx.fillStyle = '#ffffff';
@@ -1464,18 +1551,20 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                     ctx.textBaseline = 'middle';
                     ctx.fillText(cfg.titleLine, 360, 93);
 
+                    const labelColor = isDark ? '#f1f5f9' : '#4a3a22';
+
                     // Dewasa & Anak
                     drawEmoji('🐅', 96, 182, 66);
-                    drawLabel('Dewasa', 96, 238);
-                    drawPill(96, 258, 118, 36, '#883997', fmt(cfg.dewasa), 25);
+                    drawLabel('Dewasa', 96, 238, labelColor);
+                    drawPill(96, 258, 118, 36, isDark ? '#9333ea' : '#883997', fmt(cfg.dewasa), 25);
 
                     drawEmoji('🐯', 228, 182, 66);
-                    drawLabel('Anak', 228, 238);
-                    drawPill(228, 258, 110, 36, '#883997', fmt(cfg.anak), 25);
+                    drawLabel('Anak', 228, 238, labelColor);
+                    drawPill(228, 258, 110, 36, isDark ? '#9333ea' : '#883997', fmt(cfg.anak), 25);
 
                     // TOTAL
-                    roundRect(338, 164, 130, 36, 3);
-                    ctx.fillStyle = '#754c24';
+                    roundRect(338, 164, 130, 36, 4);
+                    ctx.fillStyle = isDark ? '#b45309' : '#754c24';
                     ctx.fill();
                     ctx.fillStyle = '#ffffff';
                     ctx.font = '900 27px Arial, sans-serif';
@@ -1483,35 +1572,43 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                     ctx.textBaseline = 'middle';
                     ctx.fillText('TOTAL', 403, 183);
 
-                    roundRect(306, 200, 194, 58, 3);
-                    ctx.fillStyle = '#7ab81d';
+                    ctx.save();
+                    if (isDark) {
+                        ctx.shadowColor = 'rgba(132, 204, 22, 0.32)';
+                        ctx.shadowBlur = 14;
+                    }
+                    roundRect(306, 200, 194, 58, 4);
+                    ctx.fillStyle = isDark ? '#65a30d' : '#7ab81d';
                     ctx.fill();
+                    ctx.restore();
                     ctx.fillStyle = '#ffffff';
                     ctx.font = '900 45px Arial, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
                     ctx.fillText(fmt(cfg.total), 403, 231);
 
                     // Kendaraan
                     drawEmoji('🚲', 88, 334, 52);
-                    drawLabel('Sepeda', 88, 388);
-                    drawPill(88, 406, 98, 34, '#c9403e', fmt(cfg.sepeda), 23);
+                    drawLabel('Sepeda', 88, 388, labelColor);
+                    drawPill(88, 406, 98, 34, isDark ? '#dc2626' : '#c9403e', fmt(cfg.sepeda), 23);
 
                     drawEmoji('🏍️', 208, 334, 52);
-                    drawLabel('Motor', 208, 388);
-                    drawPill(208, 406, 108, 34, '#ec654f', fmt(cfg.motor), 23);
+                    drawLabel('Motor', 208, 388, labelColor);
+                    drawPill(208, 406, 108, 34, isDark ? '#ea580c' : '#ec654f', fmt(cfg.motor), 23);
 
                     drawEmoji('🚗', 330, 334, 52);
-                    drawLabel('Mobil', 330, 388);
-                    drawPill(330, 406, 108, 34, '#f2b622', fmt(cfg.mobil), 23);
+                    drawLabel('Mobil', 330, 388, labelColor);
+                    drawPill(330, 406, 108, 34, isDark ? '#d97706' : '#f2b622', fmt(cfg.mobil), 23);
 
                     drawEmoji('🚌', 448, 334, 52);
-                    drawLabel('Bus', 448, 388);
-                    drawPill(448, 406, 96, 34, '#8cc63f', fmt(cfg.bus), 23);
+                    drawLabel('Bus', 448, 388, labelColor);
+                    drawPill(448, 406, 96, 34, isDark ? '#65a30d' : '#8cc63f', fmt(cfg.bus), 23);
 
                     // Garis pemisah
                     ctx.save();
                     ctx.setLineDash([4, 4]);
                     ctx.lineWidth = 2;
-                    ctx.strokeStyle = '#8cc63f';
+                    ctx.strokeStyle = isDark ? '#4ade80' : '#8cc63f';
                     ctx.beginPath();
                     for (let x = 36; x <= 465; x += 4) {
                         const y = 464 + Math.sin((x - 36) / 8) * 2.5;
@@ -1523,7 +1620,7 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
 
                     // TSA & PPS
                     roundRect(74, 480, 140, 34, 17);
-                    ctx.fillStyle = '#f5a028';
+                    ctx.fillStyle = isDark ? '#d97706' : '#f5a028';
                     ctx.fill();
                     drawEmoji('🐊', 94, 497, 18);
                     ctx.fillStyle = '#ffffff';
@@ -1535,7 +1632,7 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                     ctx.fillStyle = '#4a3a22'; ctx.font = '900 10px Arial, sans-serif'; ctx.fillText('TSA', 196, 498);
 
                     roundRect(260, 480, 140, 34, 17);
-                    ctx.fillStyle = '#f5a028';
+                    ctx.fillStyle = isDark ? '#d97706' : '#f5a028';
                     ctx.fill();
                     ctx.beginPath(); ctx.arc(278, 497, 13, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
                     ctx.fillStyle = '#4a3a22'; ctx.font = '900 10px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('PPS', 278, 498);
@@ -1551,21 +1648,22 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                     const wBoxY = 532;
 
                     roundRect(wBoxX, wBoxY, wBoxW, wBoxH, 12);
-                    ctx.fillStyle = '#ffffff';
+                    ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.92)' : '#ffffff';
                     ctx.fill();
-                    ctx.lineWidth = 3;
-                    ctx.strokeStyle = '#99c24d';
+                    ctx.lineWidth = isDark ? 2.5 : 3;
+                    ctx.strokeStyle = isDark ? '#4ade80' : '#99c24d';
                     ctx.stroke();
 
                     const iconCx = wBoxX + 32;
                     const iconCy = wBoxY + wBoxH / 2;
                     ctx.beginPath();
                     ctx.arc(iconCx, iconCy, 17, 0, Math.PI * 2);
-                    ctx.fillStyle = '#f0f9ff';
+                    ctx.fillStyle = isDark ? 'rgba(56, 189, 248, 0.16)' : '#f0f9ff';
                     ctx.fill();
-                    drawEmoji(cfg.weatherIcon, iconCx, iconCy + 1, 21);
+                    const wIconDisp = (isDark && (!cfg.weatherIcon || cfg.weatherIcon === '☀️')) ? '🌙' : cfg.weatherIcon;
+                    drawEmoji(wIconDisp, iconCx, iconCy + 1, 21);
 
-                    ctx.fillStyle = '#1f2937';
+                    ctx.fillStyle = isDark ? '#f8fafc' : '#1f2937';
                     ctx.font = '800 15.5px Arial, sans-serif';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
@@ -1573,6 +1671,11 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                     ctx.fillText(cfg.weatherText, textAreaCenterX, iconCy + 1);
 
                     // Lengkungan putih kanan bawah + Logo Resmi Ragunan (public/logo-ragunan.png)
+                    ctx.save();
+                    if (isDark) {
+                        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+                        ctx.shadowBlur = 14;
+                    }
                     ctx.fillStyle = '#ffffff';
                     ctx.beginPath();
                     ctx.moveTo(765, 600);
@@ -1580,6 +1683,7 @@ def render_dan_kirim_email_laporan(driver, db_client, target_date_str, snap_time
                     ctx.lineTo(1000, 600);
                     ctx.closePath();
                     ctx.fill();
+                    ctx.restore();
 
                     if (ragunanImg && ragunanImg.width > 0 && ragunanImg.height > 0) {
                         const lw = 166;

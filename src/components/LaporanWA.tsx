@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Upload, Trash2, Copy, Image as ImageIcon, Mail, CheckCircle, Sliders, RotateCcw, Pencil } from 'lucide-react';
+import { Download, Upload, Trash2, Copy, Image as ImageIcon, Mail, CheckCircle, Sliders, RotateCcw, Pencil, Moon, Sun } from 'lucide-react';
 import { arrayUnion, collection, deleteDoc, deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { DailyRecord } from '../types';
@@ -35,7 +35,7 @@ interface Photo {
   id: string;
   name: string;
   latin?: string;
-  category?: 'reptilia' | 'mamalia' | 'upload';
+  category?: 'nokturnal' | 'reptilia' | 'mamalia' | 'upload';
   src: string;
   wikiTitle?: string;
   builtin?: boolean;
@@ -46,6 +46,30 @@ const BUILTIN_PHOTOS: Photo[] = [
   { id: 'b-harimau', name: 'Harimau Sumatera', latin: 'Panthera tigris sumatrae', category: 'mamalia', src: '/harimau.jpg', builtin: true },
   { id: 'b-gajah', name: 'Gajah Sumatera', latin: 'Elephas maximus sumatranus', category: 'mamalia', src: '/gajah.jpg', builtin: true },
   { id: 'b-jerapah', name: 'Jerapah', latin: 'Giraffa camelopardalis', category: 'mamalia', src: '/jerapah.jpg', builtin: true },
+];
+
+// 20 Stok Foto Satwa Nokturnal Taman Margasatwa Ragunan (Night at the Ragunan Zoo)
+const NOKTURNAL_PHOTOS: Photo[] = [
+  { id: 'noc-macan-tutul', name: 'Macan Tutul Jawa', latin: 'Panthera pardus melas', category: 'nokturnal', src: '/nokturnal/macan-tutul-jawa.jpg', builtin: true },
+  { id: 'noc-harimau', name: 'Harimau Sumatera (Malam)', latin: 'Panthera tigris sumatrae', category: 'nokturnal', src: '/harimau.jpg', builtin: true },
+  { id: 'noc-macan-dahan', name: 'Macan Dahan', latin: 'Neofelis diardi', category: 'nokturnal', src: '/nokturnal/macan-dahan.jpg', builtin: true },
+  { id: 'noc-binturong', name: 'Binturong', latin: 'Arctictis binturong', category: 'nokturnal', src: '/nokturnal/binturong.jpg', builtin: true },
+  { id: 'noc-kukang', name: 'Kukang Jawa', latin: 'Nycticebus javanicus', category: 'nokturnal', src: '/nokturnal/kukang-jawa.jpg', builtin: true },
+  { id: 'noc-landak', name: 'Landak Jawa', latin: 'Hystrix javanica', category: 'nokturnal', src: '/nokturnal/landak-jawa.jpg', builtin: true },
+  { id: 'noc-musang-bulan', name: 'Musang Bulan', latin: 'Paguma larvata', category: 'nokturnal', src: '/nokturnal/musang-bulan.jpg', builtin: true },
+  { id: 'noc-musang-luwak', name: 'Musang Luwak', latin: 'Paradoxurus hermaphroditus', category: 'nokturnal', src: '/nokturnal/musang-luwak.jpg', builtin: true },
+  { id: 'noc-kucing-hutan', name: 'Kucing Hutan (Meong Congkok)', latin: 'Prionailurus bengalensis', category: 'nokturnal', src: '/nokturnal/kucing-hutan.jpg', builtin: true },
+  { id: 'noc-kucing-bakau', name: 'Kucing Bakau', latin: 'Prionailurus viverrinus', category: 'nokturnal', src: '/nokturnal/kucing-bakau.jpg', builtin: true },
+  { id: 'noc-berang', name: 'Berang-berang Cakar Kecil', latin: 'Aonyx cinereus', category: 'nokturnal', src: '/nokturnal/berang-berang.jpg', builtin: true },
+  { id: 'noc-trenggiling', name: 'Trenggiling Sunda', latin: 'Manis javanica', category: 'nokturnal', src: '/nokturnal/trenggiling.jpg', builtin: true },
+  { id: 'noc-pygmy-hippo', name: 'Kuda Nil Kerdil (Pygmy Hippo)', latin: 'Choeropsis liberiensis', category: 'nokturnal', src: '/nokturnal/kuda-nil-kerdil.jpg', builtin: true },
+  { id: 'noc-tapir', name: 'Tapir Asia', latin: 'Tapirus indicus', category: 'nokturnal', src: '/nokturnal/tapir-asia.jpg', builtin: true },
+  { id: 'noc-serak-jawa', name: 'Burung Hantu Serak Jawa', latin: 'Tyto alba', category: 'nokturnal', src: '/nokturnal/burung-hantu-serak.jpg', builtin: true },
+  { id: 'noc-ketupa', name: 'Burung Hantu Beluk Ketupa', latin: 'Ketupa ketupu', category: 'nokturnal', src: '/nokturnal/burung-hantu-ketupa.jpg', builtin: true },
+  { id: 'noc-celepuk', name: 'Burung Hantu Celepuk', latin: 'Otus lempiji', category: 'nokturnal', src: '/nokturnal/burung-hantu-celepuk.jpg', builtin: true },
+  { id: 'noc-beluk-watu', name: 'Burung Hantu Beluk Watu', latin: 'Strix seloputo', category: 'nokturnal', src: '/nokturnal/burung-hantu-watu.jpg', builtin: true },
+  { id: 'noc-kalong', name: 'Kalong Kapauk (Kelelawar)', latin: 'Pteropus vampyrus', category: 'nokturnal', src: '/nokturnal/kalong-kapauk.jpg', builtin: true },
+  { id: 'noc-kancil', name: 'Kancil / Pelanduk Jawa', latin: 'Tragulus javanicus', category: 'nokturnal', src: '/nokturnal/kancil.jpg', builtin: true },
 ];
 
 // 28 Satwa dari daftar II. KELAS : REPTILIA Taman Margasatwa Ragunan
@@ -82,6 +106,7 @@ const REPTILIA_LIST: { id: string; no: number; name: string; latin: string; wiki
 
 const STORAGE_PHOTOS = 'laporan_wa_photos_v1';
 const STORAGE_SELECTED = 'laporan_wa_selected_v1';
+const STORAGE_SELECTED_NIGHT = 'laporan_wa_selected_night_v1';
 const STORAGE_WIKI_CACHE = 'laporan_wa_reptilia_wiki_v1';
 const EMAIL_RECIPIENTS = ['alfaditmr@gmail.com', 'lilopambudi1300@gmail.com'];
 
@@ -295,11 +320,11 @@ const drawEmoji = (ctx: CanvasRenderingContext2D, emoji: string, cx: number, cy:
   ctx.fillText(emoji, cx, cy);
 };
 
-const drawLabel = (ctx: CanvasRenderingContext2D, text: string, cx: number, y: number) => {
+const drawLabel = (ctx: CanvasRenderingContext2D, text: string, cx: number, y: number, color = '#4a3a22') => {
   ctx.font = '800 25px Outfit, Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#4a3a22';
+  ctx.fillStyle = color;
   ctx.fillText(text, cx, y);
 };
 
@@ -309,11 +334,13 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
 
   const [selectedDate, setSelectedDate] = useState<string>(data[0]?.date || '');
   const [slot, setSlot] = useState<Slot>('12:00');
+  const [themeMode, setThemeMode] = useState<'auto' | 'dark' | 'light'>('auto');
   const [showAdjustModal, setShowAdjustModal] = useState<boolean>(false);
   const [uploaded, setUploaded] = useState<Photo[]>([]);
   const [reptiliaPhotos, setReptiliaPhotos] = useState<Photo[]>([]);
-  const [galleryTab, setGalleryTab] = useState<'all' | 'reptilia' | 'mamalia'>('all');
+  const [galleryTab, setGalleryTab] = useState<'all' | 'nokturnal' | 'reptilia' | 'mamalia'>('all');
   const [selectedPhotoId, setSelectedPhotoId] = useState<string>('b-simpanse');
+  const [selectedNightPhotoId, setSelectedNightPhotoId] = useState<string>('noc-macan-tutul');
   const [weather, setWeather] = useState<{ temp: number; desc: string; icon: string } | null>(null);
   const [message, setMessage] = useState<string>('');
   const [syncingCloud, setSyncingCloud] = useState<boolean>(false);
@@ -423,6 +450,8 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
       }
       const sel = localStorage.getItem(STORAGE_SELECTED);
       if (sel) setSelectedPhotoId(sel);
+      const selNight = localStorage.getItem(STORAGE_SELECTED_NIGHT);
+      if (selNight) setSelectedNightPhotoId(selNight);
     } catch {
       /* abaikan */
     }
@@ -536,6 +565,17 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
               /* abaikan */
             }
           }
+          if (cfgData.selected_night_photo_id) {
+            setSelectedNightPhotoId(cfgData.selected_night_photo_id);
+            try {
+              localStorage.setItem(STORAGE_SELECTED_NIGHT, cfgData.selected_night_photo_id);
+            } catch {
+              /* abaikan */
+            }
+          }
+          if (cfgData.report_theme === 'auto' || cfgData.report_theme === 'dark' || cfgData.report_theme === 'light') {
+            setThemeMode(cfgData.report_theme);
+          }
           if (typeof cfgData.photo_offset_x === 'number') setPhotoOffsetX(cfgData.photo_offset_x);
           if (typeof cfgData.photo_offset_y === 'number') setPhotoOffsetY(cfgData.photo_offset_y);
           if (typeof cfgData.photo_zoom === 'number') setPhotoZoom(cfgData.photo_zoom);
@@ -552,8 +592,16 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
     return () => unsubscribe();
   }, []);
 
-  const allPhotos = useMemo(() => [...BUILTIN_PHOTOS, ...reptiliaPhotos, ...uploaded], [reptiliaPhotos, uploaded]);
-  const selectedPhoto = allPhotos.find(p => p.id === selectedPhotoId) || allPhotos[0];
+  const allPhotos = useMemo(
+    () => [...NOKTURNAL_PHOTOS, ...BUILTIN_PHOTOS, ...reptiliaPhotos, ...uploaded],
+    [reptiliaPhotos, uploaded]
+  );
+  const isNightModeSlot = slot === 'malam';
+  const isDarkTheme = themeMode === 'dark' || (themeMode === 'auto' && isNightModeSlot);
+  const activePhotoId = isNightModeSlot ? selectedNightPhotoId : selectedPhotoId;
+  const selectedDayPhoto = allPhotos.find(p => p.id === selectedPhotoId) || BUILTIN_PHOTOS[0];
+  const selectedNightPhoto = allPhotos.find(p => p.id === selectedNightPhotoId) || NOKTURNAL_PHOTOS[0];
+  const selectedPhoto = isNightModeSlot ? selectedNightPhoto : selectedDayPhoto;
 
   // Konversi gambar satwa yang dipilih ke Base64 Data URL agar bot GitHub Actions bisa langsung menggunakannya tanpa masalah CORS
   const toBase64DataUrl = async (srcUrl: string): Promise<string> => {
@@ -570,17 +618,31 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
   const syncSettingsToCloud = async (
     nextPhotos: Photo[],
     nextSelectedId: string,
-    opts?: { offsetX?: number; offsetY?: number; zoom?: number; fitMode?: 'contain_right' | 'cover_right' }
+    opts?: {
+      offsetX?: number;
+      offsetY?: number;
+      zoom?: number;
+      fitMode?: 'contain_right' | 'cover_right';
+      nightPhotoId?: string;
+      reportTheme?: 'auto' | 'dark' | 'light';
+    }
   ) => {
     try {
       setSyncingCloud(true);
-      const all = [...BUILTIN_PHOTOS, ...reptiliaPhotos, ...nextPhotos];
-      const active = all.find(p => p.id === nextSelectedId) || all[0];
-      const portableSrc = await toBase64DataUrl(active?.src || '/chimpanzee_sidebar.png');
+      const all = [...NOKTURNAL_PHOTOS, ...BUILTIN_PHOTOS, ...reptiliaPhotos, ...nextPhotos];
+      const activeDay = all.find(p => p.id === nextSelectedId) || BUILTIN_PHOTOS[0];
+      const targetNightId = opts?.nightPhotoId ?? selectedNightPhotoId;
+      const activeNight = all.find(p => p.id === targetNightId) || NOKTURNAL_PHOTOS[0];
+      const portableSrc = await toBase64DataUrl(activeDay?.src || '/chimpanzee_sidebar.png');
+      const portableNightSrc = await toBase64DataUrl(activeNight?.src || '/nokturnal/macan-tutul-jawa.jpg');
       await setDoc(doc(db, 'report_settings', 'config'), {
         selected_photo_id: nextSelectedId,
-        selected_photo_name: active?.name || 'Simpanse Ragunan',
+        selected_photo_name: activeDay?.name || 'Simpanse Ragunan',
         selected_photo_src: portableSrc,
+        selected_night_photo_id: targetNightId,
+        selected_night_photo_name: activeNight?.name || 'Macan Tutul Jawa',
+        selected_night_photo_src: portableNightSrc,
+        report_theme: opts?.reportTheme ?? themeMode,
         photo_offset_x: opts?.offsetX ?? photoOffsetX,
         photo_offset_y: opts?.offsetY ?? photoOffsetY,
         photo_zoom: opts?.zoom ?? photoZoom,
@@ -661,9 +723,18 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
     canvas.height = H;
 
     const render = async () => {
-      // 1. Latar dasar krem hangat
-      ctx.fillStyle = '#efebde';
-      ctx.fillRect(0, 0, W, H);
+      // 1. Latar dasar: Tema Dark / Malam (biru malam elegan) atau Tema Siang (krem hangat)
+      if (isDarkTheme) {
+        const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+        bgGrad.addColorStop(0, '#070d1d');
+        bgGrad.addColorStop(0.5, '#0c1631');
+        bgGrad.addColorStop(1, '#111f3f');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+      } else {
+        ctx.fillStyle = '#efebde';
+        ctx.fillRect(0, 0, W, H);
+      }
 
       // 2. Gambar Satwa khusus di area SEBELAH KANAN (x: 470..1000) agar satwa utuh dan TIDAK TERPOTONG
       if (selectedPhoto) {
@@ -682,7 +753,7 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
           const bgH = img.height * bgScale;
           const bgX = rightZoneX + (rightZoneW - bgW) / 2;
           const bgY = (rightZoneH - bgH) / 2;
-          ctx.filter = 'blur(18px) brightness(0.92)';
+          ctx.filter = isDarkTheme ? 'blur(18px) brightness(0.62)' : 'blur(18px) brightness(0.92)';
           ctx.drawImage(img, bgX, bgY, bgW, bgH);
           ctx.restore();
 
@@ -718,18 +789,50 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
           ctx.drawImage(img, dx, dy, dw, dh);
           ctx.restore();
         } catch {
-          /* tetap pakai latar krem */
+          /* tetap pakai latar dasar */
         }
       }
 
-      // 3. Gradien krem halus HANYA di sisi kiri s/d tengah (x: 0..560) agar satwa di kanan (x: 560..1000) 100% JERNIH & TIDAK TERTUTUP
+      // 3. Gradien halus HANYA di sisi kiri s/d tengah (x: 0..570) agar satwa di kanan (x: 570..1000) 100% JERNIH & TIDAK TERTUTUP
       const grad = ctx.createLinearGradient(0, 0, W, 0);
-      grad.addColorStop(0, 'rgba(239,235,222,1)');
-      grad.addColorStop(0.45, 'rgba(239,235,222,0.98)');
-      grad.addColorStop(0.51, 'rgba(239,235,222,0.72)');
-      grad.addColorStop(0.57, 'rgba(239,235,222,0)');
+      if (isDarkTheme) {
+        grad.addColorStop(0, 'rgba(8,14,31,1)');
+        grad.addColorStop(0.45, 'rgba(11,20,42,0.98)');
+        grad.addColorStop(0.51, 'rgba(11,20,42,0.78)');
+        grad.addColorStop(0.58, 'rgba(11,20,42,0)');
+      } else {
+        grad.addColorStop(0, 'rgba(239,235,222,1)');
+        grad.addColorStop(0.45, 'rgba(239,235,222,0.98)');
+        grad.addColorStop(0.51, 'rgba(239,235,222,0.72)');
+        grad.addColorStop(0.57, 'rgba(239,235,222,0)');
+      }
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
+
+      // Aksen langit malam (bintang lembut & pendar cahaya bulan) khusus Tema Dark / Malam
+      if (isDarkTheme) {
+        ctx.save();
+        const moonGlow = ctx.createRadialGradient(260, 75, 10, 260, 75, 290);
+        moonGlow.addColorStop(0, 'rgba(56, 189, 248, 0.12)');
+        moonGlow.addColorStop(0.55, 'rgba(250, 204, 21, 0.05)');
+        moonGlow.addColorStop(1, 'rgba(8, 14, 31, 0)');
+        ctx.fillStyle = moonGlow;
+        ctx.fillRect(0, 0, 560, 360);
+
+        const stars: [number, number, number, number][] = [
+          [24, 34, 1.4, 0.45], [154, 20, 1.2, 0.5], [312, 16, 1.5, 0.4], [430, 22, 1.1, 0.35],
+          [515, 28, 1.6, 0.55], [22, 148, 1.2, 0.35], [168, 134, 1.3, 0.4], [295, 142, 1.1, 0.3],
+          [488, 138, 1.4, 0.45], [34, 292, 1.3, 0.3], [492, 298, 1.2, 0.35], [28, 438, 1.1, 0.3],
+          [462, 512, 1.4, 0.4], [388, 16, 1.0, 0.35], [218, 12, 1.3, 0.45],
+        ];
+        for (const [sx, sy, sr, sa] of stars) {
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(254, 243, 199, ${sa})`;
+          ctx.fill();
+        }
+        ctx.restore();
+      }
 
       // 4. Panji biru-emas + Logo DKI (kiri atas)
       ctx.fillStyle = '#f5b400';
@@ -742,7 +845,7 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = isDarkTheme ? '#0f172a' : '#1e293b';
       ctx.beginPath();
       ctx.moveTo(47, 0);
       ctx.lineTo(133, 0);
@@ -770,24 +873,47 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
       let headingSize = isMalamSlot ? 22 : 33;
       ctx.font = `900 ${headingSize}px Outfit, Arial, sans-serif`;
       if (isMalamSlot) {
-        while (ctx.measureText(headingText).width > 382 && headingSize > 16) {
+        while (ctx.measureText(headingText).width > (isDarkTheme ? 356 : 382) && headingSize > 15.5) {
           headingSize -= 0.5;
           ctx.font = `900 ${headingSize}px Outfit, Arial, sans-serif`;
         }
       }
-      ctx.lineWidth = isMalamSlot ? 5.5 : 7;
-      ctx.strokeStyle = '#ffffff';
-      ctx.strokeText(headingText, 172, 56);
-      ctx.fillStyle = '#3b8728';
-      ctx.fillText(headingText, 172, 56);
+      ctx.save();
+      if (isDarkTheme) {
+        ctx.shadowColor = 'rgba(74, 222, 128, 0.35)';
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = isMalamSlot ? 5 : 6;
+        ctx.strokeStyle = '#071124';
+        ctx.strokeText(headingText, 172, 56);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillText(headingText, 172, 56);
+        // Ikon bulan sabit kecil di ujung kanan judul
+        const titleW = ctx.measureText(headingText).width;
+        ctx.shadowBlur = 0;
+        drawEmoji(ctx, '🌙', Math.min(542, 172 + titleW + 16), 47, 21);
+      } else {
+        ctx.lineWidth = isMalamSlot ? 5.5 : 7;
+        ctx.strokeStyle = '#ffffff';
+        ctx.strokeText(headingText, 172, 56);
+        ctx.fillStyle = '#3b8728';
+        ctx.fillText(headingText, 172, 56);
+      }
+      ctx.restore();
 
-      // 6. Badge tanggal (oranye dengan garis putus-putus, ukuran kompak di sisi kiri)
+      // 6. Badge tanggal (oranye/emas dengan garis putus-putus, ukuran kompak di sisi kiri)
       roundRect(ctx, 172, 72, 376, 40, 8);
-      ctx.fillStyle = '#f7931e';
+      if (isDarkTheme) {
+        const badgeGrad = ctx.createLinearGradient(172, 72, 548, 112);
+        badgeGrad.addColorStop(0, '#d97706');
+        badgeGrad.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = badgeGrad;
+      } else {
+        ctx.fillStyle = '#f7931e';
+      }
       ctx.fill();
       ctx.setLineDash([6, 4]);
       ctx.lineWidth = 2.2;
-      ctx.strokeStyle = '#4a3520';
+      ctx.strokeStyle = isDarkTheme ? '#fde68a' : '#4a3520';
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = '#ffffff';
@@ -797,19 +923,20 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
       ctx.fillText(titleLine || '-', 360, 93);
 
       const m = metrics;
+      const labelColor = isDarkTheme ? '#f1f5f9' : '#4a3a22';
 
       // 7. Dewasa & Anak
       drawEmoji(ctx, '🐅', 96, 182, 68);
-      drawLabel(ctx, 'Dewasa', 96, 238);
-      drawPill(ctx, 96, 258, 118, 36, '#883997', fmt(m?.dewasa || 0), 26);
+      drawLabel(ctx, 'Dewasa', 96, 238, labelColor);
+      drawPill(ctx, 96, 258, 118, 36, isDarkTheme ? '#9333ea' : '#883997', fmt(m?.dewasa || 0), 26);
 
       drawEmoji(ctx, '🐯', 228, 182, 68);
-      drawLabel(ctx, 'Anak', 228, 238);
-      drawPill(ctx, 228, 258, 110, 36, '#883997', fmt(m?.anak || 0), 26);
+      drawLabel(ctx, 'Anak', 228, 238, labelColor);
+      drawPill(ctx, 228, 258, 110, 36, isDarkTheme ? '#9333ea' : '#883997', fmt(m?.anak || 0), 26);
 
       // 8. TOTAL (dikompakkan di area kiri x: 305..495 agar tidak menyentuh satwa di kanan)
-      roundRect(ctx, 338, 164, 130, 36, 3);
-      ctx.fillStyle = '#754c24';
+      roundRect(ctx, 338, 164, 130, 36, 4);
+      ctx.fillStyle = isDarkTheme ? '#b45309' : '#754c24';
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 28px Outfit, Arial, sans-serif';
@@ -817,35 +944,43 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
       ctx.textBaseline = 'middle';
       ctx.fillText('TOTAL', 403, 183);
 
-      roundRect(ctx, 306, 200, 194, 58, 3);
-      ctx.fillStyle = '#7ab81d';
+      ctx.save();
+      if (isDarkTheme) {
+        ctx.shadowColor = 'rgba(132, 204, 22, 0.32)';
+        ctx.shadowBlur = 14;
+      }
+      roundRect(ctx, 306, 200, 194, 58, 4);
+      ctx.fillStyle = isDarkTheme ? '#65a30d' : '#7ab81d';
       ctx.fill();
+      ctx.restore();
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 46px Outfit, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillText(fmt(m?.total || 0), 403, 231);
 
       // 9. Kendaraan (Sepeda, Motor, Mobil, Bus di x: 88..454)
       drawEmoji(ctx, '🚲', 88, 334, 54);
-      drawLabel(ctx, 'Sepeda', 88, 388);
-      drawPill(ctx, 88, 406, 98, 34, '#c9403e', fmt(m?.sepeda || 0), 24);
+      drawLabel(ctx, 'Sepeda', 88, 388, labelColor);
+      drawPill(ctx, 88, 406, 98, 34, isDarkTheme ? '#dc2626' : '#c9403e', fmt(m?.sepeda || 0), 24);
 
       drawEmoji(ctx, '🏍️', 208, 334, 54);
-      drawLabel(ctx, 'Motor', 208, 388);
-      drawPill(ctx, 208, 406, 108, 34, '#ec654f', fmt(m?.motor || 0), 24);
+      drawLabel(ctx, 'Motor', 208, 388, labelColor);
+      drawPill(ctx, 208, 406, 108, 34, isDarkTheme ? '#ea580c' : '#ec654f', fmt(m?.motor || 0), 24);
 
       drawEmoji(ctx, '🚗', 330, 334, 54);
-      drawLabel(ctx, 'Mobil', 330, 388);
-      drawPill(ctx, 330, 406, 108, 34, '#f2b622', fmt(m?.mobil || 0), 24);
+      drawLabel(ctx, 'Mobil', 330, 388, labelColor);
+      drawPill(ctx, 330, 406, 108, 34, isDarkTheme ? '#d97706' : '#f2b622', fmt(m?.mobil || 0), 24);
 
       drawEmoji(ctx, '🚌', 448, 334, 54);
-      drawLabel(ctx, 'Bus', 448, 388);
-      drawPill(ctx, 448, 406, 96, 34, '#8cc63f', fmt(m?.bus || 0), 24);
+      drawLabel(ctx, 'Bus', 448, 388, labelColor);
+      drawPill(ctx, 448, 406, 96, 34, isDarkTheme ? '#65a30d' : '#8cc63f', fmt(m?.bus || 0), 24);
 
       // 10. Garis bergelombang putus-putus hijau
       ctx.save();
       ctx.setLineDash([4, 4]);
       ctx.lineWidth = 2;
-      ctx.strokeStyle = '#8cc63f';
+      ctx.strokeStyle = isDarkTheme ? '#4ade80' : '#8cc63f';
       ctx.beginPath();
       for (let x = 36; x <= 465; x += 4) {
         const y = 464 + Math.sin((x - 36) / 8) * 2.5;
@@ -857,7 +992,7 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
 
       // 11. TSA & PPS
       roundRect(ctx, 74, 480, 140, 34, 17);
-      ctx.fillStyle = '#f5a028';
+      ctx.fillStyle = isDarkTheme ? '#d97706' : '#f5a028';
       ctx.fill();
       drawEmoji(ctx, '🐊', 94, 497, 19);
       ctx.fillStyle = '#ffffff';
@@ -874,7 +1009,7 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
       ctx.fillText('TSA', 196, 498);
 
       roundRect(ctx, 260, 480, 140, 34, 17);
-      ctx.fillStyle = '#f5a028';
+      ctx.fillStyle = isDarkTheme ? '#d97706' : '#f5a028';
       ctx.fill();
       ctx.beginPath();
       ctx.arc(278, 497, 13, 0, Math.PI * 2);
@@ -898,19 +1033,19 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
       const wBoxX = Math.max(38, Math.round(237 - wBoxW / 2));
       const wBoxY = 532;
 
-      // Bayangan halus & bingkai luar hijau-kuning seperti contoh
+      // Bayangan halus & bingkai luar hijau
       ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.14)';
-      ctx.shadowBlur = 8;
+      ctx.shadowColor = isDarkTheme ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.14)';
+      ctx.shadowBlur = isDarkTheme ? 12 : 8;
       ctx.shadowOffsetY = 2;
       roundRect(ctx, wBoxX, wBoxY, wBoxW, wBoxH, 12);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = isDarkTheme ? 'rgba(15, 23, 42, 0.92)' : '#ffffff';
       ctx.fill();
       ctx.restore();
 
       roundRect(ctx, wBoxX, wBoxY, wBoxW, wBoxH, 12);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#99c24d';
+      ctx.lineWidth = isDarkTheme ? 2.5 : 3;
+      ctx.strokeStyle = isDarkTheme ? '#4ade80' : '#99c24d';
       ctx.stroke();
 
       // Lingkaran latar ikon cuaca di sisi kiri kotak
@@ -918,12 +1053,14 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
       const iconCy = wBoxY + wBoxH / 2;
       ctx.beginPath();
       ctx.arc(iconCx, iconCy, 17, 0, Math.PI * 2);
-      ctx.fillStyle = '#f0f9ff';
+      ctx.fillStyle = isDarkTheme ? 'rgba(56, 189, 248, 0.16)' : '#f0f9ff';
       ctx.fill();
-      drawEmoji(ctx, weather?.icon || '⛅', iconCx, iconCy + 1, 22);
+      const weatherIconDisplay =
+        isDarkTheme && (weather?.icon === '☀️' || !weather?.icon) ? '🌙' : (weather?.icon || '⛅');
+      drawEmoji(ctx, weatherIconDisplay, iconCx, iconCy + 1, 22);
 
       // Teks cuaca rata tengah di sisa ruang sebelah kanan ikon
-      ctx.fillStyle = '#1f2937';
+      ctx.fillStyle = isDarkTheme ? '#f8fafc' : '#1f2937';
       ctx.font = '800 16px Outfit, Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -931,6 +1068,11 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
       ctx.fillText(weatherStr, textAreaCenterX, iconCy + 1);
 
       // 13. Lengkungan putih kanan bawah + Logo Resmi Taman Margasatwa Ragunan (/logo-ragunan.png di folder public)
+      ctx.save();
+      if (isDarkTheme) {
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 14;
+      }
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.moveTo(765, 600);
@@ -938,6 +1080,7 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
       ctx.lineTo(1000, 600);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
 
       try {
         let logoRagunan: HTMLImageElement;
@@ -981,19 +1124,32 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
     return () => {
       cancelled = true;
     };
-  }, [metrics, titleLine, slot, selectedPhoto, weather, photoOffsetX, photoOffsetY, photoZoom, photoFitMode]);
+  }, [metrics, titleLine, slot, isDarkTheme, selectedPhoto, weather, photoOffsetX, photoOffsetY, photoZoom, photoFitMode]);
 
   const choosePhoto = (id: string) => {
-    setSelectedPhotoId(id);
-    try {
-      localStorage.setItem(STORAGE_SELECTED, id);
-    } catch {
-      /* abaikan */
-    }
-    syncSettingsToCloud(uploaded, id);
     const chosen = allPhotos.find(p => p.id === id);
-    if (chosen) {
-      setMessage(`Satwa "${chosen.name}" dipilih & disinkronkan untuk laporan email otomatis.`);
+    if (isNightModeSlot) {
+      setSelectedNightPhotoId(id);
+      try {
+        localStorage.setItem(STORAGE_SELECTED_NIGHT, id);
+      } catch {
+        /* abaikan */
+      }
+      syncSettingsToCloud(uploaded, selectedPhotoId, { nightPhotoId: id });
+      if (chosen) {
+        setMessage(`Satwa Nokturnal "${chosen.name}" dipilih & disinkronkan khusus untuk Laporan Data Malam.`);
+      }
+    } else {
+      setSelectedPhotoId(id);
+      try {
+        localStorage.setItem(STORAGE_SELECTED, id);
+      } catch {
+        /* abaikan */
+      }
+      syncSettingsToCloud(uploaded, id);
+      if (chosen) {
+        setMessage(`Satwa "${chosen.name}" dipilih & disinkronkan untuk laporan email otomatis.`);
+      }
     }
   };
 
@@ -1037,16 +1193,29 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
             return nextList;
           });
 
-          setSelectedPhotoId(photo.id);
-          try {
-            localStorage.setItem(STORAGE_SELECTED, photo.id);
-          } catch {
-            /* abaikan */
+          if (isNightModeSlot) {
+            setSelectedNightPhotoId(photo.id);
+            try {
+              localStorage.setItem(STORAGE_SELECTED_NIGHT, photo.id);
+            } catch {
+              /* abaikan */
+            }
+          } else {
+            setSelectedPhotoId(photo.id);
+            try {
+              localStorage.setItem(STORAGE_SELECTED, photo.id);
+            } catch {
+              /* abaikan */
+            }
           }
 
           // 3. Sinkronkan satwa terpilih ke dokumen config untuk laporan email otomatis & perangkat lain
           const listForSync = nextList.length > 0 ? nextList : [...uploaded, photo];
-          await syncSettingsToCloud(listForSync, photo.id);
+          if (isNightModeSlot) {
+            await syncSettingsToCloud(listForSync, selectedPhotoId, { nightPhotoId: photo.id });
+          } else {
+            await syncSettingsToCloud(listForSync, photo.id);
+          }
           setMessage(`Foto satwa "${photo.name}" berhasil disimpan ke Cloud & dapat diakses dari semua perangkat.`);
         } catch {
           setMessage('Gagal menyimpan foto satwa ke Cloud. Periksa koneksi internet Anda.');
@@ -1062,11 +1231,14 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
   const deletePhoto = async (id: string) => {
     const next = uploaded.filter(p => p.id !== id);
     const nextSel = selectedPhotoId === id ? 'b-simpanse' : selectedPhotoId;
+    const nextNightSel = selectedNightPhotoId === id ? 'noc-macan-tutul' : selectedNightPhotoId;
     setUploaded(next);
     setSelectedPhotoId(nextSel);
+    setSelectedNightPhotoId(nextNightSel);
     try {
       localStorage.setItem(STORAGE_PHOTOS, JSON.stringify(next));
       localStorage.setItem(STORAGE_SELECTED, nextSel);
+      localStorage.setItem(STORAGE_SELECTED_NIGHT, nextNightSel);
     } catch {
       /* abaikan */
     }
@@ -1081,7 +1253,7 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
     } finally {
       setSyncingCloud(false);
     }
-    await syncSettingsToCloud(next, nextSel);
+    await syncSettingsToCloud(next, nextSel, { nightPhotoId: nextNightSel });
     setMessage('Foto satwa berhasil dihapus dari Cloud & semua perangkat.');
   };
 
@@ -1120,6 +1292,7 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
   };
 
   const filteredGallery = useMemo(() => {
+    if (galleryTab === 'nokturnal') return NOKTURNAL_PHOTOS;
     if (galleryTab === 'reptilia') return reptiliaPhotos;
     if (galleryTab === 'mamalia') return [...BUILTIN_PHOTOS, ...uploaded];
     return allPhotos;
@@ -1149,9 +1322,15 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
             Jadwal Kirim: <strong>Pukul 10:00 WIB</strong>, <strong>Pukul 12:00 WIB</strong>, <strong>Penutupan Siang Pukul 16:45 WIB (tertulis Pukul 17:00 WIB)</strong>, serta <strong>Laporan Data Malam (Selasa–Jumat Pukul 22:00 WIB / Sabtu Pukul 21:00 WIB)</strong>. Foto satwa &amp; posisi yang Anda atur di bawah otomatis dipakai oleh bot saat mengirim email.
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: syncingCloud ? '#fbbf24' : '#34d399', fontWeight: 600 }}>
-          <CheckCircle size={15} />
-          {syncingCloud ? 'Menyimpan pilihan satwa ke Cloud...' : `Satwa Aktif: ${selectedPhoto?.name || 'Simpanse'}`}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', fontSize: '0.8rem', color: syncingCloud ? '#fbbf24' : '#34d399', fontWeight: 600 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <CheckCircle size={15} />
+            {syncingCloud ? 'Menyimpan pengaturan ke Cloud...' : `Satwa Siang: ${selectedDayPhoto?.name || 'Simpanse'}`}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#a78bfa' }}>
+            <Moon size={14} />
+            {`Satwa Malam (Nokturnal): ${selectedNightPhoto?.name || 'Macan Tutul Jawa'}`}
+          </div>
         </div>
       </div>
 
@@ -1167,16 +1346,59 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
 
         <div style={{ display: 'flex', gap: '4px', background: 'rgba(255,255,255,0.05)', padding: '4px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)', flexWrap: 'wrap' }}>
           {(Object.keys(SLOT_CFG) as Slot[]).map(s => (
-            <button key={s} className={`btn btn-sm ${slot === s ? 'btn-primary' : ''}`} onClick={() => setSlot(s)} style={{ fontSize: '0.82rem' }}>
+            <button
+              key={s}
+              className={`btn btn-sm ${slot === s ? 'btn-primary' : ''}`}
+              onClick={() => {
+                setSlot(s);
+                if (s === 'malam') setGalleryTab('nokturnal');
+              }}
+              style={{ fontSize: '0.82rem' }}
+            >
               {s === 'penutupan'
                 ? 'Penutupan (Data 16:45 → 17:00)'
                 : s === 'malam'
-                ? `Data Malam (${getMalamTargetJam(selectedDate)} WIB)`
+                ? `🌙 Data Malam (${getMalamTargetJam(selectedDate)} WIB)`
                 : s === 'terkini'
                 ? 'Data Terkini'
                 : `Pukul ${s}`}
             </button>
           ))}
+        </div>
+
+        <div style={{ display: 'flex', gap: '4px', background: 'rgba(15,23,42,0.55)', padding: '4px', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.2)', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', padding: '0 6px', fontWeight: 600 }}>Tema:</span>
+          <button
+            className={`btn btn-sm ${themeMode === 'auto' ? 'btn-primary' : ''}`}
+            onClick={() => {
+              setThemeMode('auto');
+              syncSettingsToCloud(uploaded, selectedPhotoId, { reportTheme: 'auto' });
+            }}
+            style={{ fontSize: '0.75rem', padding: '4px 8px' }}
+            title="Otomatis: Siang Terang, Data Malam Tema Dark"
+          >
+            Otomatis
+          </button>
+          <button
+            className={`btn btn-sm ${themeMode === 'dark' ? 'btn-primary' : ''}`}
+            onClick={() => {
+              setThemeMode('dark');
+              syncSettingsToCloud(uploaded, selectedPhotoId, { reportTheme: 'dark' });
+            }}
+            style={{ fontSize: '0.75rem', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}
+          >
+            <Moon size={12} /> Dark / Malam
+          </button>
+          <button
+            className={`btn btn-sm ${themeMode === 'light' ? 'btn-primary' : ''}`}
+            onClick={() => {
+              setThemeMode('light');
+              syncSettingsToCloud(uploaded, selectedPhotoId, { reportTheme: 'light' });
+            }}
+            style={{ fontSize: '0.75rem', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}
+          >
+            <Sun size={12} /> Siang
+          </button>
         </div>
 
         <div style={{ marginLeft: 'auto', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -1361,13 +1583,24 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
       <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h3 style={{ margin: 0 }}>Galeri Satwa Ragunan (Termasuk 28 Satwa Kelas Reptilia)</h3>
+            <h3 style={{ margin: 0 }}>
+              Galeri Satwa Ragunan ({NOKTURNAL_PHOTOS.length} Satwa Nokturnal &amp; {reptiliaPhotos.length} Reptilia)
+            </h3>
             <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              Klik salah satu satwa di bawah untuk mengaktifkannya pada laporan, atau upload foto satwa sendiri.
+              {isNightModeSlot
+                ? 'Mode Data Malam aktif: klik satwa nokturnal di bawah untuk mengubah foto khusus Laporan Ragunan Malam (Tema Dark).'
+                : 'Klik salah satu satwa di bawah untuk mengaktifkannya pada laporan siang, atau upload foto satwa sendiri.'}
             </span>
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', gap: '4px', background: 'rgba(0,0,0,0.25)', padding: '4px', borderRadius: '8px' }}>
+            <div style={{ display: 'flex', gap: '4px', background: 'rgba(0,0,0,0.25)', padding: '4px', borderRadius: '8px', flexWrap: 'wrap' }}>
+              <button
+                className={`btn btn-sm ${galleryTab === 'nokturnal' ? 'btn-primary' : ''}`}
+                onClick={() => setGalleryTab('nokturnal')}
+                style={{ fontSize: '0.78rem' }}
+              >
+                🌙 Satwa Nokturnal ({NOKTURNAL_PHOTOS.length})
+              </button>
               <button
                 className={`btn btn-sm ${galleryTab === 'all' ? 'btn-primary' : ''}`}
                 onClick={() => setGalleryTab('all')}
@@ -1407,15 +1640,33 @@ export const LaporanWA: React.FC<LaporanWAProps> = ({ data, adjustments = [] }) 
                 cursor: 'pointer',
                 borderRadius: '10px',
                 overflow: 'hidden',
-                border: selectedPhotoId === p.id ? '3px solid #10b981' : '3px solid transparent',
+                border: activePhotoId === p.id ? '3px solid #10b981' : '3px solid transparent',
                 background: 'rgba(0,0,0,0.25)',
-                boxShadow: selectedPhotoId === p.id ? '0 0 12px rgba(16,185,129,0.35)' : 'none',
+                boxShadow: activePhotoId === p.id ? '0 0 12px rgba(16,185,129,0.35)' : 'none',
               }}
             >
+              {p.category === 'nokturnal' && (
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '6px',
+                    left: '6px',
+                    background: 'rgba(15, 23, 42, 0.82)',
+                    border: '1px solid rgba(167, 139, 250, 0.45)',
+                    color: '#ddd6fe',
+                    fontSize: '0.65rem',
+                    fontWeight: 700,
+                    padding: '2px 6px',
+                    borderRadius: '999px',
+                  }}
+                >
+                  🌙 Nokturnal
+                </span>
+              )}
               <img src={p.src} alt={p.name} style={{ width: '100%', height: '115px', objectFit: 'cover', display: 'block' }} />
               <div style={{ padding: '6px 8px', fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '2px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: selectedPhotoId === p.id ? 700 : 600, color: selectedPhotoId === p.id ? '#34d399' : '#e2e8f0' }}>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: activePhotoId === p.id ? 700 : 600, color: activePhotoId === p.id ? '#34d399' : '#e2e8f0' }}>
                     {p.name}
                   </span>
                   {!p.builtin && (
